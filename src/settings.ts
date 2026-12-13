@@ -62,7 +62,9 @@ export class Controls extends PluginSettingTab {
     for (const k of Object.keys(bindings) as (keyof typeof bindings)[]) {
       const r = new Setting(el).setName(bindings[k]);
       if (k === "one")
-        r.setDesc("Only while using the pen or eraser in pen mode.");
+        r.setDesc(
+          "Only while using the pen or eraser in pen mode. Keep single-finger panning enabled. Dragging the canvas cancels the tap.",
+        );
       r.addDropdown((d) => {
         d.selectEl.setAttribute("aria-label", bindings[k]);
         d.addOptions(actions)

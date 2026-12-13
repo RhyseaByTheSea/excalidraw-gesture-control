@@ -5,6 +5,7 @@ export function listen(
   config: Limits & { ignorePen: boolean },
   fire: (n: FingerCount) => void,
   report?: (message: string) => void,
+  readViewport?: () => string,
 ) {
   const doc = root.ownerDocument,
     win = doc.defaultView!;
@@ -18,6 +19,7 @@ export function listen(
             if (canvas && root.contains(canvas)) report(message);
           }
         : undefined,
+      readViewport ? () => (canvas ? readViewport() : undefined) : undefined,
     );
   let detector = createDetector();
   const reset = () => {

@@ -13,6 +13,7 @@ type Tap = Point & {
   end: number;
   duration: number;
   spread: number;
+  viewport?: string;
 };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -37,9 +38,11 @@ export class Detector {
   private sum = { x: 0, y: 0 };
   private rejection?: string;
   private ready = -Infinity;
+  private viewport?: string;
   constructor(
     private config: Limits,
     private report?: (message: string) => void,
+    private readViewport?: () => string | undefined,
   ) {}
 
   get active() {
@@ -57,6 +60,7 @@ export class Detector {
       this.peak = 0;
       this.sum = { x: 0, y: 0 };
       this.start = t;
+      this.viewport = this.readViewport?.();
     }
     // A new contact after a partial lift would combine rolling taps into one.
     if (this.peak !== this.fingers.size) this.reject("Rolling contact");
@@ -91,11 +95,22 @@ export class Detector {
       end: t,
       duration: t - this.start,
       spread: this.spread,
+      viewport: this.viewport,
     };
     const prev = this.first;
     this.first = undefined;
     const gap = prev ? this.start - prev.end : 0;
     let reason = this.rejection;
+    // One-finger panning takes priority even below the movement limit.
+    if (
+      n === 1 &&
+      this.readViewport &&
+      (tap.viewport !== this.readViewport() ||
+        (prev?.count === 1 &&
+          gap <= this.config.interval &&
+          prev.viewport !== tap.viewport))
+    )
+      reason ??= "Canvas moved";
     if (tap.duration > this.config.duration) reason ??= "Tap too long";
     if (tap.duration < tap.spread || tap.spread < 0 || gap < 0)
       reason ??= "Invalid timing";

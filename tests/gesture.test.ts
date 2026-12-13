@@ -281,3 +281,30 @@ test("pen filtering can be switched off for deliberate finger input", () => {
   f.group(150, 2);
   assert.deepEqual(f.calls, [2]);
 });
+
+for (const when of ["first", "between", "second"]) {
+  test("a short canvas pan suppresses single-finger actions: " + when, () => {
+    let revision = 0;
+    const messages: string[] = [];
+    const d = new Detector(
+      limits,
+      (m) => messages.push(m),
+      () => String(revision),
+    );
+    d.down(1, p, 0);
+    if (when === "first") revision++;
+    assert.equal(d.up(1, { ...p, x: p.x + 3 }, 40), undefined);
+    if (when === "between") revision++;
+    d.down(2, p, 120);
+    if (when === "second") revision++;
+    assert.equal(d.up(2, { ...p, x: p.x + 3 }, 150), undefined);
+    assert.ok(messages.some((m) => m.includes("Canvas moved")));
+    tap(d, 1000, 1);
+    assert.equal(tap(d, 1150, 1), 1);
+  });
+}
+test("one finger can drift slightly without scrolling in the canvas", () => {
+  const d = new Detector(limits, undefined, () => "still");
+  tap(d, 0, 1, { travel: 4 });
+  assert.equal(tap(d, 150, 1, { travel: 3 }), 1);
+});

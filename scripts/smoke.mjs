@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 const listeners = new Map(),
   events = new Map(),
   notices = new Set(),
+  scrollHandlers = new Set(),
   calls = [];
 const win = {
   addEventListener(k, f) {
@@ -24,6 +25,9 @@ const view = () => {
   const state = {
     activeTool: { type: "freedraw", locked: true },
     penMode: true,
+    scrollX: 0,
+    scrollY: 0,
+    zoom: { value: 1 },
     currentItemStrokeColor: "#1e1e1e",
   };
   return {
@@ -34,6 +38,13 @@ const view = () => {
     },
     excalidrawAPI: {
       getAppState: () => state,
+      onScrollChange(fn) {
+        assert.equal(scrollHandlers.size, 0);
+        scrollHandlers.add(fn);
+        return () => {
+          assert.ok(scrollHandlers.delete(fn));
+        };
+      },
       history: {
         undo: () => calls.push("undo"),
         redo: () => calls.push("redo"),
@@ -89,6 +100,7 @@ class Plugin {
   unload() {
     this.cleanup.forEach((f) => f());
     assert.equal(listeners.size, 0);
+    assert.equal(scrollHandlers.size, 0);
     assert.equal(events.size, 0);
     assert.equal(notices.size, 0);
   }
@@ -169,6 +181,24 @@ await tick();
 assert.equal(calls.length, 4);
 engine.getAppState().penMode = true;
 
+tap(2600, 1);
+engine.getAppState().scrollX += 2;
+tap(2720, 1);
+await tick();
+assert.equal(
+  calls.length,
+  4,
+  "even a tiny viewport shift should prevent a one-finger action",
+);
+pair(3050, 1);
+assert.equal(scrollHandlers.size, 1);
+for (const cb of scrollHandlers) cb();
+await tick();
+assert.equal(
+  calls.length,
+  4,
+  "a final pan update on pointer-up should cancel eraser dispatch",
+);
 plugin.options.practice = true;
 plugin.changed();
 for (const n of [1, 2, 3]) {
@@ -186,6 +216,10 @@ for (const n of [1, 2, 3]) {
 tap(5100, 2);
 tap(5300, 3);
 assert.match([...notices][0].message, /mismatch/);
+tap(5400, 1);
+for (const cb of scrollHandlers) cb();
+tap(5600, 1);
+assert.match([...notices][0].message, /Canvas moved/);
 assert.equal(calls.length, 4);
 
 plugin.options.practice = false;

@@ -3,7 +3,7 @@ import { diagnostics } from "./debug";
 import { Controls } from "./settings";
 import { isLegacy, load, snapshot } from "./config";
 import { listen } from "./input";
-import { drawing } from "./integration";
+import { drawing, trackNavigation } from "./integration";
 import { actions, bindings, execute } from "./actions";
 
 export default class Control extends Plugin {
@@ -49,18 +49,26 @@ export default class Control extends Plugin {
       view = drawing(w);
     if (this.disposed || !s.enabled || !view) return;
     const { report, clear } = diagnostics(s);
+    const navigation = trackNavigation(() => view.excalidrawAPI);
     const pending = new Set<ReturnType<typeof setTimeout>>();
     const detach = listen(
       view.containerEl,
       s,
       (n) => {
         const action = s[bindings[n]];
-        if (s.practice || action === "off") return;
+        if (action === "off" && !s.practice) return;
+        const viewport = n === 1 ? navigation.read() : undefined;
         // Allow the engine's pointer-up handlers to finish before dispatch.
         const timer = setTimeout(() => {
           pending.delete(timer);
           if (drawing(w) !== view) return;
           try {
+            // The last pan step may be flushed by Excalidraw on pointer-up.
+            if (n === 1 && viewport !== navigation.read()) {
+              report?.("Canvas moved · one-finger gesture cancelled");
+              return;
+            }
+            if (s.practice) return;
             const ok = execute(view.excalidrawAPI, n, s);
             if (s.feedback || s.debug)
               new Notice(ok ? actions[action] : "Gesture unavailable", 900);
@@ -71,9 +79,11 @@ export default class Control extends Plugin {
         pending.add(timer);
       },
       report,
+      navigation.read,
     );
     this.stop = () => {
       detach();
+      navigation.stop();
       pending.forEach((timer) => clearTimeout(timer));
       clear();
     };
