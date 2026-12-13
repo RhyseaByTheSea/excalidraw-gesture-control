@@ -2,7 +2,7 @@ import { PluginSettingTab, Setting } from "obsidian";
 import type Control from "./main";
 import { actions, type Action } from "./actions";
 import { load, ranges, hex } from "./config";
-import { limits } from "./gesture";
+import { applyPreset, matchingPreset, presets } from "./presets";
 
 const bindings = {
   one: "One-finger double tap",
@@ -75,6 +75,7 @@ export class Controls extends PluginSettingTab {
           });
       });
     }
+    const presetRow = new Setting(el).setName("Timing preset");
     toggle("practice", "Practice mode").setDesc(
       "Shows finger counts and timing on the canvas. Plugin actions pause while Excalidraw’s own gestures still work. Turn this off to resume actions.",
     );
@@ -91,7 +92,7 @@ export class Controls extends PluginSettingTab {
     const advanced = el.createEl("details", { cls: "ecg-advanced" });
     advanced.createEl("summary", { text: "Advanced" });
     const timing = advanced.createDiv();
-    this.renderTiming(timing);
+    this.renderTiming(timing, presetRow);
     toggle("debug", "Debug mode", advanced).setDesc(
       "Show diagnostic messages and log them in the console.",
     );
@@ -107,37 +108,65 @@ export class Controls extends PluginSettingTab {
       );
   }
 
-  private renderTiming(el: HTMLElement) {
+  private renderTiming(el: HTMLElement, presetRow: Setting) {
     const s = this.host.options;
-    el.empty();
-    new Setting(el)
-      .setName("Timing and movement")
-      .setDesc(
-        "The interval runs from the last finger lifting to the next tap starting.",
-      )
-      .addButton((b) =>
-        b.setButtonText("Use relaxed preset").onClick(() => {
-          Object.assign(s, limits);
-          this.host.changed();
-          this.renderTiming(el);
-        }),
-      );
-    for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) {
-      const [name, min, max] = ranges[key];
-      const row = new Setting(el).setName(name).setDesc(String(s[key]));
-      row.addSlider((slider) => {
-        slider.sliderEl.setAttribute("aria-label", name);
-        slider
-          .setLimits(min, max, 1)
-          .setValue(s[key])
-          .setDynamicTooltip()
-          .onChange((value) => {
-            s[key] = value;
-            row.setDesc(String(value));
-            this.host.changed();
+    presetRow.addDropdown((menu) => {
+      menu.selectEl.setAttribute("aria-label", "Timing preset");
+      for (const preset of presets)
+        menu.addOption(
+          preset.name,
+          preset.name + " · " + preset.values.interval + " ms",
+        );
+      menu.addOption("custom", "Custom");
+      const custom = menu.selectEl.options[menu.selectEl.options.length - 1];
+      custom.disabled = true;
+      const refresh = () => {
+        const selected = matchingPreset(s);
+        menu.setValue(selected?.name ?? "custom");
+        const hint =
+          selected?.description ??
+          "Your manual settings. Choose a preset to replace them.";
+        presetRow.setDesc(
+          selected ? hint : hint + " Gap up to " + s.interval + " ms.",
+        );
+      };
+
+      const updateSliders: Array<() => void> = [];
+      new Setting(el)
+        .setName("Timing and movement")
+        .setDesc(
+          "Adjust any slider to customise the preset. The interval runs from the last finger lifting to the next tap starting.",
+        );
+      for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) {
+        const [name, min, max] = ranges[key];
+        const row = new Setting(el).setName(name).setDesc(String(s[key]));
+        row.addSlider((slider) => {
+          slider.sliderEl.setAttribute("aria-label", name);
+          slider
+            .setLimits(min, max, 1)
+            .setValue(s[key])
+            .setDynamicTooltip()
+            .onChange((value) => {
+              if (s[key] === value) return;
+              s[key] = value;
+              row.setDesc(String(value));
+              refresh();
+              this.host.changed();
+            });
+          updateSliders.push(() => {
+            slider.setValue(s[key]);
+            row.setDesc(String(s[key]));
           });
+        });
+      }
+      refresh();
+      menu.onChange((name) => {
+        if (!applyPreset(s, name)) return;
+        for (const update of updateSliders) update();
+        refresh();
+        this.host.changed();
       });
-    }
+    });
   }
 
   private renderPalette(el: HTMLElement) {
