@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 — 2026-12-13
+
+- Raise the default maximum finger contact from 48 to 120 CSS pixels to reduce false **Wide contact** rejections. Adjust it under **Advanced** without changing gesture timing or pen protection.
+- Show the peak contact size and configured limit in practice and debug messages.
+- Allow all fingers of the second tap to land during a brief overlap. Keep the existing overlap window, matching finger counts and lift order checks.
+
 ## 0.3.1 — 2026-12-13
 
 - Recover from a missed finger, palm or Pencil lift when another input event confirms release. Discard interrupted gestures when the canvas changes or Obsidian resumes.

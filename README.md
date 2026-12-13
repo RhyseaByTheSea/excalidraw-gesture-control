@@ -2,9 +2,9 @@
 
 Keep your favourite pens on the drawing canvas. Tap the floating pen button to change ink or drag it out of the way. Double-tap with one, two or three fingers to switch tools, cycle pens or undo.
 
-[Download v0.3.1](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.3.1.zip) · [Device checklist](MOBILE-TESTS.md) · [Roll back to v0.3.0](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.3.0.zip)
+[Download v0.3.2](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.3.2.zip) · [Device checklist](MOBILE-TESTS.md) · [Roll back to v0.3.1](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.3.1.zip)
 
-**Already using v0.3.0?** Update the same plugin in place. Your gesture assignments, timing, pens and button position stay intact. If taps stop working mid-drawing, lift your hand and Pencil, open the command palette and run **Reset gesture detection**. You can keep the drawing open.
+**Seeing “Wide contact” on ordinary taps?** Update the same plugin in place. Version 0.3.2 raises the default contact limit from 48 to 120 CSS pixels and lets you [adjust it for your device](#practice-and-troubleshooting). Your timing, gesture assignments, pen protection, saved pens and button position stay intact.
 
 **Keep one-finger panning on.** In Settings → Excalidraw, leave **Enable single-finger panning in pen mode** on and turn **Enable double-tap eraser in pen mode** off. The plugin leaves those settings under your control. Open a spare drawing with pen mode enabled. Physical iPad and Windows touchscreen behaviour still needs testing.
 
@@ -38,7 +38,7 @@ Try two navy pens, one thin for equations and one bold for headings. Cycling **p
 1. Install and enable Excalidraw. This version targets Excalidraw 2.30.0 with Obsidian 1.8.7 or later.
 2. Close Obsidian. If upgrading, keep a backup of the existing plugin folder outside the vault.
 3. Extract the download and copy **main.js**, **manifest.json** and **styles.css** directly into `.obsidian/plugins/excalidraw-gesture-control/` in your vault. Create the folder for a new installation. Replace the shipped files in place for an upgrade. Leave **data.json** intact and avoid a second nested plugin folder. Use your custom configuration folder if you changed it.
-4. Reopen Obsidian and enable Excalidraw Gesture Control under Community plugins. Check the two Excalidraw switches above. Confirm the plugin version is 0.3.1.
+4. Reopen Obsidian and enable Excalidraw Gesture Control under Community plugins. Check the two Excalidraw switches above. Confirm the plugin version is 0.3.2.
 
 When upgrading from v0.2.2, open a drawing to initialise the presets. Your colours keep their order and start with the active pen's width, opacity and pressure setting. Existing colour-cycling bindings become whole-pen bindings. Choose the colour-only actions in settings if you prefer the old behaviour. Timing settings stay intact. To roll back, close Obsidian and restore the backup, including its `data.json`. The previous ZIP is also available above.
 
@@ -61,7 +61,7 @@ Choose **Settings → Excalidraw Gesture Control → Timing preset**. Select **F
 | Staggered | 0–720 | 440 | 320 | 22 | 50 | 100 | 65 |
 | Extra relaxed | 0–900 | 480 | 300 | 26 | 60 | 120 | 80 |
 
-- **Gap** runs from the last lift to the next touchdown. **Overlap** allows a finger to land again while another finger from the first tap is still lifting. Both multi-finger taps must reach the same count. Set overlap to zero to require a complete lift.
+- **Gap** runs from the last lift to the next touchdown. **Overlap** allows all fingers of the second tap to land while the first tap finishes lifting. Both taps must reach the same count, and the first must finish lifting before the second starts lifting. Set overlap to zero to require a complete lift.
 - **Tap** measures first touchdown to last lift. **Arrival spread** measures how far apart in time fingers land within one tap. **Cooldown** starts after a match.
 - **Movement** limits each finger’s travel within a tap. **Offset** allows the second tap to land in a slightly different place. Both use CSS pixels. One-finger panning still takes priority.
 
@@ -69,10 +69,13 @@ Try **Staggered** if your third finger lands late or **Precise** if taps trigger
 
 ## Practice and troubleshooting
 
-If a finger, palm or Pencil lift goes unreported, the plugin can keep counting that contact and block later taps. Version 0.3.1 discards the interrupted gesture when the device provides another signal that the contact ended. A long pause alone never counts as a lift. Gesture detection also starts fresh when Obsidian resumes or Excalidraw replaces the drawing canvas.
-
 Enable **Practice mode** and try each double tap. A notice shows the observed counts, duration, arrival spread, gap or overlap, position offset and result. Gesture actions pause. Native canvas behaviour, including panning, stays active. Switch practice off to use the bindings again.
 
+**Wide contact** means a finger's reported width or height exceeded the palm filter limit. The plugin checks each finger separately in CSS pixels. Practice and debug messages show the peak reading for the tap alongside the limit.
+
+Try several natural taps. If they still exceed the default of 120, set **Advanced → Maximum finger contact (CSS px)** just above your usual peak. The slider runs from 32 to 240 in steps of 1. A reading exactly at the limit passes this check. Lower the limit if resting your palm starts triggering gestures. Changing this setting leaves your timing preset intact.
+
+- If taps stop working after a missed lift, the plugin discards the interrupted gesture when it detects another release signal. If needed, lift your hand and Pencil and run **Reset gesture detection** from the command palette with the drawing open.
 - **Canvas moved** means the one-finger gesture was cancelled to protect panning. Keep the finger still while tapping.
 - **Finger count mismatch** means the two taps had different counts. The plugin discards both.
 - **2 + 2** when attempting three fingers means only two contacts reached the plugin on both taps. There is no minimum spacing check. Try slightly separating fingers or reassigning the three-finger binding. Accessibility Zoom can also intercept this gesture.

@@ -1,10 +1,16 @@
-# Device checklist for v0.3.1
+# Device checklist for v0.3.2
 
 **Physical verification pending.** Use a disposable drawing. Record device, OS, Obsidian and Excalidraw versions, pen model and timing settings. Compare against the same drawing with the companion disabled. The defaults below assume a new install. Check your bindings after upgrading.
 
+## Contact size and overlapping taps
+
+- [ ] Upgrade from v0.3.1. Verify **Advanced → Maximum finger contact (CSS px)** starts at 120. Check that the previous bindings, timing, pen protection, pens and button position remain intact.
+- [ ] In Practice mode, try light and firm taps with one, two and three fingers. Compare the peak reading and limit. Check **Wide contact** only occurs above the limit. Repeat with debugging enabled.
+- [ ] Check the slider endpoints of 32 and 240 and a single step of 1. Set a comfortable limit, switch timing presets and restart. Confirm the limit persists. Try resting your palm while writing and check for unexpected actions.
+- [ ] Try quick two- and three-finger pairs where one finger lifts late. Within the overlap window, expect one match for equal counts if the first tap finishes lifting before the second starts lifting. Check that unequal counts and four fingers in one tap still fail.
+
 ## Recovery during handwriting
 
-- [ ] Upgrade from v0.3.0 in place. Verify the bindings, timing and movement values, saved pens and floating button position before changing settings.
 - [ ] In one long session, alternate writing, resting and lifting your palm, panning, pinching and all three double taps. Repeat on a drawing with many strokes. Each clean pair should trigger its assigned action once.
 - [ ] With pen filtering enabled, hold the Pencil down for several seconds and try tapping. No gesture should fire. Lift everything and try a fresh pair. Repeat with a palm covering part of the screen.
 - [ ] Background Obsidian midway through a gesture and resume. Also switch drawings between taps. Neither interruption should trigger an action. A fresh double tap should work in the active drawing.
@@ -30,7 +36,7 @@
 - [ ] Disable practice. Drag one finger a few pixels, pan a full page, pan back, pan twice quickly and mix a tap with a short drag. Check both axes and repeat with eraser active. The canvas should move normally without a tool change, colour change, stroke or undo.
 - [ ] Pinch, pan with two fingers, rotate and rest the palm during handwriting. Check for accidental actions, dots, selection changes and text boxes.
 
-- [ ] Switch through all six timing presets. Check that the seven Advanced sliders update and one-finger panning stays available. For Staggered, try landing the third finger a little later while the other two are still touching.
+- [ ] Switch through all six timing presets. Check that the seven timing and movement sliders update and one-finger panning stays available. For Staggered, try landing the third finger a little later while the other two are still touching.
 - [ ] Adjust one slider by 1 ms, confirm Custom appears, then restart and verify the value. Reapply Relaxed and check the original timings return without changing colours or bindings.
 
 - [ ] Choose Fast. Try two double taps in rapid succession. Expect two actions. A third tap by itself must not repeat the action. Try a slow second tap just inside the half-second window.

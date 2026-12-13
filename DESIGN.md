@@ -14,7 +14,7 @@ In the engine's App.tsx, history.undo and history.redo dispatch native actions. 
 
 ## Recognition and lifecycle
 
-[Mobile Pinch Zoom](https://github.com/hata-suriiken/obsidian-mobile-pinch-zoom/blob/29a59ee/main.js) uses a two-touch distance ratio and excludes views with their own zoom. Here each finger has its own movement budget, so a pan, a pinch with a stationary midpoint or an excursion followed by a return can invalidate a tap. Coalesced samples are considered when available. Reject contacts wider or taller than 48 CSS pixels as possible palms. Fingers must overlap and arrive within the configured spread. Both groups must have the same size and centres within the configured distance. The gap starts at final release. A match consumes both taps before dispatch.
+[Mobile Pinch Zoom](https://github.com/hata-suriiken/obsidian-mobile-pinch-zoom/blob/29a59ee/main.js) uses a two-touch distance ratio and excludes views with their own zoom. Here each finger has its own movement budget, so a pan, a pinch with a stationary midpoint or an excursion followed by a return can invalidate a tap. Coalesced samples are considered when available. Reject contacts wider or taller than the configured limit as possible palms. Fingers must overlap and arrive within the configured spread. Both groups must have the same size and centres within the configured distance. The gap starts at final release. A match consumes both taps before dispatch.
 
 Listen on the active view's window to catch release outside the canvas. Check every origin against the interactive canvas and view container. Reset on cancellation, blur, visibility change, file or leaf switch and settings edits. Schedule the action for the next event loop turn so the drawing engine can finish pointer-up processing first. Verify the active view again and cancel pending callbacks on teardown. No polling or persistent drawing references. Settings writes are serialized.
 
@@ -69,3 +69,9 @@ A missing pointer release can leave a touch group open or keep the pen filter en
 Discard interrupted input without generating a tap. Reset recognition on canvas replacement, app resume or the **Reset gesture detection** command. Keep this state separate from saved pens, timing and bindings. Local debug output distinguishes recognition from dispatch and reports active contact counts, rejection and recovery.
 
 Exercise 10,000 mixed writing and gesture sequences, including missing lifts, panning and zooming. Check for extra actions during recovery, missed clean pairs and listeners left behind after teardown. Test actual iPad event delivery separately using the [device checklist](MOBILE-TESTS.md).
+
+## Version 0.3.2
+
+The fixed 48 CSS pixel cutoff could reject ordinary finger taps. New installs and upgrades default to 120. Keep this setting independent of timing presets and pen filtering. For each finger compare the larger of the reported width and height against the limit, including coalesced samples. Reject only values above the limit. Practice and debug messages show the peak across the tap and the configured limit.
+
+After a partial lift, count the two tap groups separately. All fingers of tap two may land before the final release of tap one. Still require matching counts, overlap within the configured window and all releases from tap one before any release from tap two. Four contacts in a single group still fail.
