@@ -19,3 +19,19 @@ In the engine's App.tsx, history.undo and history.redo dispatch native actions. 
 Listen on the active view's window to catch release outside the canvas. Check every origin against the interactive canvas and view container. Reset on cancellation, blur, visibility change, file or leaf switch and settings edits. Schedule the action for the next event loop turn so the drawing engine can finish pointer-up processing first. Verify the active view again and cancel pending callbacks on teardown. No polling or persistent drawing references. Settings writes are serialized.
 
 The recognizer emits a finger count. Extend the count filter, binding schema and settings to add another gesture. New actions belong in the action registry and executor. The bundle smoke test uses an Obsidian stub to check repeated view switches and teardown. It cannot validate WebKit event delivery, native history contents, or actual Pencil interaction.
+
+## Version 0.2.0
+
+The native touchstart path in the 2.30.0 drawing engine can evaluate a second tap before the remaining fingers arrive. Leave native settings alone and ask users to disable the double-tap eraser in Excalidraw. The companion waits for the final lift. Finger count is the peak number of simultaneous touch IDs. Reject a replacement finger after partial release. Consume mismatches in full so a 3 + 2 + 2 sequence cannot accidentally execute the two-finger action. A fresh tap after the interval starts another pair. There is no minimum spacing threshold. If the device reports two contacts twice, the only observable pair is 2 + 2.
+
+### One-finger navigation
+
+Keep Excalidraw's single-finger panning enabled. Its touch handler can start a pan even before movement, so treating pointer-down as an active drag would discard legitimate taps. On the first canvas contact, subscribe to the engine's onScrollChange when available. A local revision records any pan or zoom, including a return to the starting position. Also compare scrollX, scrollY and zoom.value as a fallback. Reject one-finger gestures when the viewport moves during either tap, between taps or during the engine's final pointer-up processing. This takes priority over the general movement budget. Dispose the subscription on engine replacement and listener teardown.
+
+Only fire a one-finger action in pen mode with freedraw or eraser active. Never count pen or mouse pointers. By default pen contact also invalidates ongoing tap detection. Practice uses the same recogniser and suppresses plugin dispatch. It cannot suppress gestures handled independently by iPadOS or Excalidraw.
+
+### Settings and tools
+
+Version 2 of the saved settings schema stores three bindings and an ordered palette. Retain the original colour action identifier for forward cycling. Migrate old primary and secondary colours, bindings and toggles, applying relaxed thresholds once. Save immutable snapshots in sequence and retain the first two colours as legacy fields for rollback. Validate distinct six-digit colours on load and edit. Follow the native stroke colour rather than a separate cursor so native picks and drawing switches do not leave a stale index.
+
+Keep tool type, lock and applicable custom type in a weak map per drawing engine. A one-finger return from eraser always selects freehand, restoring the remembered pen lock when available. The other bindings can restore a previously active drawing tool. No drawing data or settings are transmitted by the companion.

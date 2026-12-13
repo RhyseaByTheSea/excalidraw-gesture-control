@@ -1,14 +1,27 @@
-# Device acceptance checklist
+# Device checklist for v0.2.0
 
-**Pending physical testing.** Use an expendable drawing. Record device, OS, Obsidian and Excalidraw versions, pen model, pen mode, accessibility gestures and timing settings. Compare baseline behaviour with this plugin disabled.
+**Physical verification pending.** Use a disposable drawing. Record device, OS, Obsidian and Excalidraw versions, pen model and timing settings. Compare against the same drawing with the companion disabled. The defaults below assume a new install. Check your bindings after upgrading.
 
-- [ ] Draw A, B and C with Pencil. Double-tap with two fingers once. Only C should disappear. Native redo must restore C. Repeat ten times and check for dots, text boxes or duplicate undo.
-- [ ] Choose primary, draw, then double-tap with three fingers. Check the native swatch and draw in secondary. Repeat after cooldown and verify primary. Confirm existing strokes, tool, width and opacity are unchanged.
-- [ ] Select an object and repeat. Verify its colour and geometry remain unchanged. Deselect and check the next stroke. Check undo skips the colour change.
-- [ ] Try single taps, slow taps, pans, pinches, rotation, a resting palm, rapid handwriting and fingers during pen contact. No plugin action should fire. Repeat with a third-party pen if available.
-- [ ] Test the toolbar, PDF, markdown, inactive split pane and embedded previews. Switch drawings ten times and check one action per double tap. Interrupt between taps by changing apps or files.
-- [ ] Check each binding including redo, eraser return and disabled. Test picker, hex, feedback and debug. Restart and verify persistence, then reset defaults.
-- [ ] Check Accessibility Zoom conflicts if already enabled. Disable the master switch, then unload the plugin and compare with baseline. Check for recurring errors if a console is available.
-- [ ] Repeat on a Windows touchscreen. Confirm mouse-only use remains unaffected.
+## Panning and practice
 
-For each failure note the step, expected and actual result, frequency and last debug notice. Omit private drawing content.
+- [ ] Enable pen mode and **Enable single-finger panning in pen mode**. Turn off **Enable double-tap eraser in pen mode** in Excalidraw. Keep pen filtering enabled in Gesture Control.
+- [ ] Enable Practice mode. Try each pair slowly and quickly. Expect matched counts of 1 + 1, 2 + 2 and 3 + 3, with timing and no plugin action. Try a mismatched pair and a long hold. Check the reasons.
+- [ ] Try close and staggered three-finger taps. Note whether the iPad delivers all three contacts. Check Accessibility Zoom if already enabled.
+- [ ] Disable practice. Drag one finger a few pixels, pan a full page, pan back, pan twice quickly and mix a tap with a short drag. Check both axes and repeat with eraser active. The canvas should move normally without a tool change, colour change, stroke or undo.
+- [ ] Pinch, pan with two fingers, rotate and rest the palm during handwriting. Check for accidental actions, dots, selection changes and text boxes.
+
+## Writing and commands
+
+- [ ] Write with Apple Pencil. Double-tap the screen with the pen and tap with fingers while the tip is down. No plugin gesture should fire. Repeat with a third-party pen if available.
+- [ ] Double-tap with one finger while stationary. Erase a mark, then double-tap again to restore the pen. Verify width, opacity and colour. Try in selection mode and while editing text. Check that normal editing still works.
+- [ ] Add red, green and purple, edit by hex and picker, reorder and remove entries. Check rejection of duplicates and the two-colour minimum. Restart and confirm the order.
+- [ ] Double-tap with two fingers repeatedly. Check wraparound and a native colour change mid-cycle. Select an object and check existing colours stay unchanged. Undo should skip palette changes.
+- [ ] Draw A, B and C. Double-tap with three fingers. Only C should disappear. Native redo should restore C. Repeat ten times. Check that fast multi-finger taps never engage the eraser.
+- [ ] Reassign each dropdown. Check previous colour, first colour, redo and disabled. Test feedback, Advanced timing, preset and reset. Check persistence after a full restart.
+
+## Isolation
+
+- [ ] Switch drawings ten times. Change files or background the app between taps. Check for duplicate actions or recurring console errors. Verify that toolbars, PDFs, markdown, embedded previews and inactive panes do not dispatch actions.
+- [ ] Disable the master switch, then unload the plugin. Confirm the original canvas controls still work. Repeat on Windows touch hardware if available. Mouse-only use should remain unaffected.
+
+For failures, record the step, expected and actual result, frequency and last practice message. Omit private drawing content.

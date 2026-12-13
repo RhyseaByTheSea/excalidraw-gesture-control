@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 — 2026-12-13
+
+- Assign each of three double taps independently. The default actions are pen/eraser, next colour and undo.
+- Keep single-finger panning available. Cancel one-finger actions if Excalidraw scrolls or zooms.
+- Allow 500 ms between taps and 150 ms for fingers to land. Check final contact counts and reject mismatches.
+- Add practice notices for tap counts, timing and rejection reasons.
+- Cycle an ordered list of colours in either direction or jump to the first. Edit, reorder and remove colours in settings.
+- Migrate existing bindings and colours. Apply relaxed timing once on upgrade. Include styles.css for the mobile controls.
+- Automated tests use synthetic pointer events and a simulated Obsidian host. Physical iPad verification is still open.
+
 ## 0.1.0 — 2026-12-13
 
 - Initial experimental release with configurable two- and three-finger double taps.
