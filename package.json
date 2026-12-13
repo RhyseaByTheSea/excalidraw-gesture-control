@@ -1,0 +1,22 @@
+{
+  "name": "excalidraw-gesture-control",
+  "version": "0.1.0",
+  "main": "main.js",
+  "scripts": {
+    "build": "tsc && esbuild src/main.ts --bundle --external:obsidian --format=cjs --target=es2020 --minify --outfile=main.js",
+    "test": "tsx --test tests/*.test.ts",
+    "release": "npm test && npm run build && node scripts/release.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "description": "",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.16.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  },
+  "private": true
+}
