@@ -1,6 +1,6 @@
 {
   "name": "excalidraw-gesture-control",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "main": "main.js",
   "scripts": {
     "build": "tsc && esbuild src/main.ts --bundle --external:obsidian --format=cjs --target=es2020 --minify --outfile=main.js",
@@ -9,7 +9,7 @@
   },
   "keywords": [],
   "author": "",
-  "description": "",
+  "description": "Assign one-, two- and three-finger double taps to tools, stroke colours and history in Excalidraw.",
   "devDependencies": {
     "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
