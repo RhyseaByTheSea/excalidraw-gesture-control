@@ -61,3 +61,11 @@ Pass `currentItemStrokeColor`, `currentItemStrokeWidthKey`, `currentItemStrokeVa
 ### Migration and cycling
 
 Schema 4 stores ordered pens with stable IDs. Defer building the first list until the drawing API can supply the existing pen style. Seed each old colour in order and retain bindings and timing, mapping colour cycling to whole-pen cycling. Duplicate colours are valid. Track pen identity per drawing so pens sharing a colour can be cycled independently. Separate colour-only actions preserve width, pressure and opacity.
+
+## Version 0.3.1
+
+A missing pointer release can leave a touch group open or keep the pen filter engaged. This can block all three gestures. Keep Pointer Events as the sole source of taps. Use passive `touchend` and `touchcancel` events with no remaining touches to cross-check incomplete touch groups. Preserve a valid first tap on ordinary release. Pen hover with no buttons pressed, terminal events and a new primary pointer of the same type can also provide evidence that an earlier contact ended. A timeout alone cannot distinguish a lost release from a held palm or Pencil.
+
+Discard interrupted input without generating a tap. Reset recognition on canvas replacement, app resume or the **Reset gesture detection** command. Keep this state separate from saved pens, timing and bindings. Local debug output distinguishes recognition from dispatch and reports active contact counts, rejection and recovery.
+
+Exercise 10,000 mixed writing and gesture sequences, including missing lifts, panning and zooming. Check for extra actions during recovery, missed clean pairs and listeners left behind after teardown. Test actual iPad event delivery separately using the [device checklist](MOBILE-TESTS.md).

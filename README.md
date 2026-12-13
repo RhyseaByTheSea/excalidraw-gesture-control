@@ -2,7 +2,9 @@
 
 Keep your favourite pens on the drawing canvas. Tap the floating pen button to change ink or drag it out of the way. Double-tap with one, two or three fingers to switch tools, cycle pens or undo.
 
-[Download v0.3.0](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.3.0.zip) · [Device checklist](MOBILE-TESTS.md) · [Roll back to v0.2.2](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.2.2.zip)
+[Download v0.3.1](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.3.1.zip) · [Device checklist](MOBILE-TESTS.md) · [Roll back to v0.3.0](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.3.0.zip)
+
+**Already using v0.3.0?** Update the same plugin in place. Your gesture assignments, timing, pens and button position stay intact. If taps stop working mid-drawing, lift your hand and Pencil, open the command palette and run **Reset gesture detection**. You can keep the drawing open.
 
 **Keep one-finger panning on.** In Settings → Excalidraw, leave **Enable single-finger panning in pen mode** on and turn **Enable double-tap eraser in pen mode** off. The plugin leaves those settings under your control. Open a spare drawing with pen mode enabled. Physical iPad and Windows touchscreen behaviour still needs testing.
 
@@ -36,7 +38,7 @@ Try two navy pens, one thin for equations and one bold for headings. Cycling **p
 1. Install and enable Excalidraw. This version targets Excalidraw 2.30.0 with Obsidian 1.8.7 or later.
 2. Close Obsidian. If upgrading, keep a backup of the existing plugin folder outside the vault.
 3. Extract the download and copy **main.js**, **manifest.json** and **styles.css** directly into `.obsidian/plugins/excalidraw-gesture-control/` in your vault. Create the folder for a new installation. Replace the shipped files in place for an upgrade. Leave **data.json** intact and avoid a second nested plugin folder. Use your custom configuration folder if you changed it.
-4. Reopen Obsidian and enable Excalidraw Gesture Control under Community plugins. Check the two Excalidraw switches above. Confirm the plugin version is 0.3.0.
+4. Reopen Obsidian and enable Excalidraw Gesture Control under Community plugins. Check the two Excalidraw switches above. Confirm the plugin version is 0.3.1.
 
 When upgrading from v0.2.2, open a drawing to initialise the presets. Your colours keep their order and start with the active pen's width, opacity and pressure setting. Existing colour-cycling bindings become whole-pen bindings. Choose the colour-only actions in settings if you prefer the old behaviour. Timing settings stay intact. To roll back, close Obsidian and restore the backup, including its `data.json`. The previous ZIP is also available above.
 
@@ -67,13 +69,15 @@ Try **Staggered** if your third finger lands late or **Precise** if taps trigger
 
 ## Practice and troubleshooting
 
+If a finger, palm or Pencil lift goes unreported, the plugin can keep counting that contact and block later taps. Version 0.3.1 discards the interrupted gesture when the device provides another signal that the contact ended. A long pause alone never counts as a lift. Gesture detection also starts fresh when Obsidian resumes or Excalidraw replaces the drawing canvas.
+
 Enable **Practice mode** and try each double tap. A notice shows the observed counts, duration, arrival spread, gap or overlap, position offset and result. Gesture actions pause. Native canvas behaviour, including panning, stays active. Switch practice off to use the bindings again.
 
 - **Canvas moved** means the one-finger gesture was cancelled to protect panning. Keep the finger still while tapping.
 - **Finger count mismatch** means the two taps had different counts. The plugin discards both.
 - **2 + 2** when attempting three fingers means only two contacts reached the plugin on both taps. There is no minimum spacing check. Try slightly separating fingers or reassigning the three-finger binding. Accessibility Zoom can also intercept this gesture.
 - If fast multi-finger taps still switch tools, verify that Excalidraw's own double-tap eraser is off on that device.
-- Debug mode also logs recognition summaries locally. No coordinates, file names or drawings are logged. Action notices indicate dispatch. Undo still needs a history entry.
+- Turn on **Advanced → Debug mode** to check active finger and pen counts, rejected taps, automatic recovery and whether a recognised gesture sent a command to Excalidraw. A dispatched undo still needs a history entry. Debugging is off by default and stays local. No coordinates, file names or drawings are logged.
 
 ## Development
 

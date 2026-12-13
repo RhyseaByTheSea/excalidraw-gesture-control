@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 — 2026-12-13
+
+- Recover from a missed finger, palm or Pencil lift when another input event confirms release. Discard interrupted gestures when the canvas changes or Obsidian resumes.
+- Add **Reset gesture detection** to the command palette for the active drawing.
+- Show active contact counts, rejection and recovery reasons, gesture matches and command dispatch in local debug mode.
+- Keep v0.3.0 assignments, timing, pens and button position unchanged.
+
 ## 0.3.0 — 2026-12-13
 
 - Add a draggable pen button for normal, Zen, fullscreen and Palm Guard layouts. Save its position relative to the drawing.

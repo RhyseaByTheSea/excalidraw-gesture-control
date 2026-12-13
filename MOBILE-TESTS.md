@@ -1,6 +1,15 @@
-# Device checklist for v0.3.0
+# Device checklist for v0.3.1
 
 **Physical verification pending.** Use a disposable drawing. Record device, OS, Obsidian and Excalidraw versions, pen model and timing settings. Compare against the same drawing with the companion disabled. The defaults below assume a new install. Check your bindings after upgrading.
+
+## Recovery during handwriting
+
+- [ ] Upgrade from v0.3.0 in place. Verify the bindings, timing and movement values, saved pens and floating button position before changing settings.
+- [ ] In one long session, alternate writing, resting and lifting your palm, panning, pinching and all three double taps. Repeat on a drawing with many strokes. Each clean pair should trigger its assigned action once.
+- [ ] With pen filtering enabled, hold the Pencil down for several seconds and try tapping. No gesture should fire. Lift everything and try a fresh pair. Repeat with a palm covering part of the screen.
+- [ ] Background Obsidian midway through a gesture and resume. Also switch drawings between taps. Neither interruption should trigger an action. A fresh double tap should work in the active drawing.
+- [ ] Lift all contacts and run **Reset gesture detection** from the command palette. Keep the drawing open. Check that nothing changes on the canvas and all three gestures work again.
+- [ ] Enable **Advanced → Debug mode**. Check contact counts, rejection reasons, matches and command dispatch. If a missed lift occurs, note any recovery message and whether the next pair works. Turn debugging off afterwards.
 
 ## Floating pen button
 
