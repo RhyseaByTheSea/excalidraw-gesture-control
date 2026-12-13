@@ -1,16 +1,20 @@
 import { limits } from "./gesture";
 import { actions, type Action } from "./actions";
+
 export const defaults = {
+  schemaVersion: 2 as const,
   ...limits,
   enabled: true,
   ignorePen: true,
   feedback: false,
   debug: false,
-  two: "undo" as Action,
-  three: "colour" as Action,
-  primary: "#1e1e1e",
-  secondary: "#e03131",
+  practice: false,
+  one: "eraser" as Action,
+  two: "colour" as Action,
+  three: "undo" as Action,
+  palette: ["#1e1e1e", "#012f7b"],
 };
+export type Settings = typeof defaults;
 export const ranges = {
   interval: ["Double-tap interval (ms)", 100, 900],
   duration: ["Tap duration (ms)", 50, 500],
@@ -19,30 +23,80 @@ export const ranges = {
   cooldown: ["Cooldown (ms)", 0, 1500],
 } as const;
 export const hex = /^#[a-f0-9]{6}$/i;
-export function load(data: unknown) {
-  const s = { ...defaults };
-  if (!data || typeof data !== "object") return s;
-  for (const k of Object.keys(s) as (keyof typeof s)[]) {
-    const v = (data as Record<string, unknown>)[k];
-    if (k === "two" || k === "three") {
-      if (
-        typeof v === "string" &&
-        Object.prototype.hasOwnProperty.call(actions, v)
-      )
-        s[k] = v as Action;
-    } else if (k === "primary" || k === "secondary") {
-      if (typeof v === "string" && hex.test(v)) s[k] = v;
-    } else if (
-      k === "debug" ||
-      k === "enabled" ||
-      k === "ignorePen" ||
-      k === "feedback"
-    ) {
-      if (typeof v === "boolean") s[k] = v;
-    } else if (typeof v === "number" && Number.isFinite(v)) {
+
+// v1 saved both colours and all five timing fields on every settings edit.
+export function isLegacy(data: unknown): boolean {
+  return (
+    !!data &&
+    typeof data === "object" &&
+    !("schemaVersion" in data) &&
+    !("palette" in data) &&
+    ("primary" in data || "secondary" in data)
+  );
+}
+
+function readPalette(values: unknown[]) {
+  const result = new Set<string>();
+  for (const value of values) {
+    if (typeof value === "string" && hex.test(value))
+      result.add(value.toLowerCase());
+  }
+  for (const colour of defaults.palette) {
+    if (result.size >= 2) break;
+    result.add(colour);
+  }
+  return [...result];
+}
+
+export function load(data: unknown): Settings {
+  const values = (data && typeof data === "object" ? data : {}) as Record<
+    string,
+    unknown
+  >;
+  const s = {
+    ...defaults,
+    palette: readPalette(
+      Array.isArray(values.palette)
+        ? values.palette
+        : [values.primary, values.secondary],
+    ),
+  };
+  for (const k of [
+    "enabled",
+    "ignorePen",
+    "feedback",
+    "debug",
+    "practice",
+  ] as const) {
+    const value = values[k];
+    if (typeof value === "boolean") s[k] = value;
+  }
+  for (const k of ["one", "two", "three"] as const) {
+    const value = values[k];
+    if (
+      typeof value === "string" &&
+      Object.prototype.hasOwnProperty.call(actions, value)
+    )
+      s[k] = value as Action;
+  }
+  // Apply the relaxed preset exactly once when upgrading an existing v1 vault.
+  if (!isLegacy(data)) {
+    for (const k of Object.keys(ranges) as (keyof typeof ranges)[]) {
+      const value = values[k];
+      if (typeof value !== "number" || !Number.isFinite(value)) continue;
       const [, min, max] = ranges[k];
-      s[k] = Math.max(min, Math.min(max, Math.round(v)));
+      s[k] = Math.max(min, Math.min(max, Math.round(value)));
     }
   }
   return s;
+}
+
+// Keep the first two colours readable by v1 if the user rolls back.
+export function snapshot(s: Settings) {
+  return {
+    ...s,
+    palette: [...s.palette],
+    primary: s.palette[0],
+    secondary: s.palette[1],
+  };
 }

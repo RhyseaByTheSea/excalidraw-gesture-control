@@ -1,0 +1,48 @@
+.ecg-palette .setting-item-control {
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.ecg-palette input[type="text"] {
+  width: 10ch;
+  min-width: 10ch;
+  box-sizing: content-box;
+  font-family: var(--font-monospace);
+}
+
+.ecg-palette input[aria-invalid="true"] {
+  border-color: var(--text-error);
+}
+
+.ecg-palette .setting-item-description {
+  color: var(--text-error);
+}
+
+.ecg-palette button[aria-label] {
+  min-width: 36px;
+  min-height: 36px;
+  padding-inline: var(--size-4-2);
+}
+
+.ecg-advanced > summary {
+  padding-block: var(--size-4-4);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+}
+
+.is-mobile .ecg-palette .setting-item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+}
+
+.is-mobile .ecg-palette .setting-item-control {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.is-mobile .ecg-palette button[aria-label] {
+  min-width: 44px;
+  min-height: 44px;
+}

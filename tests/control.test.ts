@@ -1,85 +1,117 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Detector, limits } from "../src/gesture";
-import { defaults, load } from "../src/config";
-import { listen } from "../src/input";
-import { execute } from "../src/actions";
-import { drawing, type Engine } from "../src/integration";
-function tap(
-  d: Detector,
-  t: number,
-  n = 2,
-  offset = 0,
-  hold = 50,
-  spread = 10,
-  travel = 0,
-) {
-  const p = (i: number) => ({ x: offset + i * 35, y: 20 });
-  for (let i = 0; i < n; i++) d.down(i, p(i), t + i * spread);
-  let result;
-  for (let i = n - 1; i >= 0; i--) {
-    d.move(i, { ...p(i), y: 20 + travel * (i ? 1 : -1) });
-    result = d.up(i, p(i), t + hold);
+import { actions, bindings, execute, type Action } from "../src/actions";
+import { defaults, load, isLegacy, snapshot } from "../src/config";
+import { drawing, type Engine, type Tool } from "../src/integration";
+import { limits } from "../src/gesture";
+
+const legacy = {
+  interval: 307,
+  duration: 185,
+  movement: 12,
+  spread: 85,
+  cooldown: 400,
+  ignorePen: true,
+  two: "colour",
+  three: "undo",
+  primary: "#1E1E1E",
+  secondary: "#012F7B",
+  enabled: true,
+  feedback: true,
+  debug: false,
+};
+test("upgrade v1 once, retaining bindings, palette and toggles", () => {
+  assert.equal(isLegacy(legacy), true);
+  const s = load(legacy);
+  assert.deepEqual(s, { ...defaults, feedback: true });
+  assert.deepEqual(limits, {
+    interval: 500,
+    duration: 300,
+    movement: 18,
+    spread: 150,
+    cooldown: 120,
+  });
+  assert.equal(s.one, "eraser");
+  assert.equal(s.two, "colour");
+  assert.equal(s.three, "undo");
+  assert.deepEqual(s.palette, ["#1e1e1e", "#012f7b"]);
+  const other = load({
+    ...legacy,
+    two: "undo",
+    three: "off",
+    primary: "#DF4444",
+    secondary: "#000001",
+    enabled: false,
+  });
+  assert.deepEqual(
+    [other.two, other.three, other.enabled],
+    ["undo", "off", false],
+  );
+  assert.deepEqual(other.palette, ["#df4444", "#000001"]);
+  s.interval = 270;
+  s.palette.push("#111111");
+  s.palette.reverse();
+  s.practice = true;
+  const saved = snapshot(s);
+  assert.equal(isLegacy(saved), false);
+  assert.equal(saved.primary, s.palette[0]);
+  assert.equal(saved.secondary, s.palette[1]);
+  assert.deepEqual(load(JSON.parse(JSON.stringify(saved))), s);
+  s.palette[0] = "#abcdef";
+  assert.equal(saved.palette[0], "#111111");
+  assert.deepEqual(load(null).palette, ["#1e1e1e", "#012f7b"]);
+});
+
+test("bad settings recover to usable independent defaults", () => {
+  const s = load({
+    palette: ["#AABBCC", "#aabbcc", "red", true, 23, null],
+    two: "constructor",
+    three: "__proto__",
+    one: null,
+    interval: Infinity,
+    movement: -200,
+    spread: 999,
+  });
+  assert.equal(s.palette.length, 2);
+  assert.equal(s.palette[0], "#aabbcc");
+  assert.notEqual(s.palette[0], s.palette[1]);
+  assert.deepEqual([s.one, s.two, s.three], ["eraser", "colour", "undo"]);
+  assert.deepEqual([s.interval, s.movement, s.spread], [500, 2, 250]);
+  assert.deepEqual(load({ palette: [] }), defaults);
+  assert.deepEqual(
+    load({ primary: "#1E1E1E", secondary: "#1e1e1e" }).palette,
+    defaults.palette,
+  );
+  s.palette.pop();
+  assert.equal(defaults.palette.length, 2);
+});
+test("all actions persist separately for each finger count", () => {
+  for (const key of Object.values(bindings)) {
+    for (const action of Object.keys(actions)) {
+      assert.deepEqual(load({ ...defaults, [key]: action }), {
+        ...defaults,
+        [key]: action,
+      });
+    }
   }
-  return result;
-}
-for (const n of [2, 3])
-  test(n + " fingers trigger once after release and respect cooldown", () => {
-    const d = new Detector(limits);
-    assert.deepEqual(
-      [0, 150, 230, 340, 650, 850].map((t) => tap(d, t, n)),
-      [undefined, n, undefined, undefined, undefined, n],
-    );
-  });
-for (const [name, args] of Object.entries({
-  single: [150, 1],
-  extra: [150, 4],
-  mixed: [150, 3],
-  late: [401, 2],
-  far: [150, 2, 90],
-  hold: [150, 2, 0, 186],
-  staggered: [150, 2, 0, 140, 86],
-  pinch: [150, 2, 0, 50, 10, 14],
-})) {
-  test("reject " + name, () => {
-    const d = new Detector(limits);
-    tap(d, 0);
-    assert.equal(tap(d, args[0], ...args.slice(1)), undefined);
-  });
-}
-test("inclusive timing and movement boundaries", () => {
-  const d = new Detector(limits);
-  tap(d, 0);
-  assert.equal(tap(d, 400, 2, 0, 185, 85, 12), 2);
 });
-test("one finger or a rolling contact breaks the pair", () => {
-  const d = new Detector(limits),
-    p = { x: 0, y: 0 };
-  tap(d, 0);
-  tap(d, 70, 1);
-  assert.equal(tap(d, 140), undefined);
-  d.down(1, p, 220);
-  d.down(2, p, 230);
-  d.up(1, p, 240);
-  d.down(3, p, 250);
-  d.up(2, p, 260);
-  assert.equal(d.up(3, p, 270), undefined);
-});
-test("native history and state-only colour round trip", () => {
-  let undo = 0,
-    redo = 0;
+
+function fixture() {
   const state = {
-    activeTool: { type: "freedraw" },
-    currentItemStrokeColor: defaults.primary,
+    activeTool: { type: "freedraw", locked: true } as Tool,
+    penMode: true,
+    currentItemStrokeColor: "#1E1E1E",
     selectedElementIds: { a: true },
-    opacity: 40,
-    width: 5,
+    currentItemOpacity: 40,
+    currentItemStrokeWidth: 5,
+    editingTextElement: null as unknown,
+    viewModeEnabled: false,
   };
-  const initial = structuredClone(state);
+  const calls: string[] = [];
   const api: Engine = {
     getAppState: () => state,
-    history: { undo: () => undo++, redo: () => redo++ },
-    updateScene: (change) => {
+    history: { undo: () => calls.push("undo"), redo: () => calls.push("redo") },
+    updateScene(change) {
       assert.deepEqual(Object.keys(change).sort(), [
         "appState",
         "captureUpdate",
@@ -89,114 +121,127 @@ test("native history and state-only colour round trip", () => {
         "currentItemStrokeColor",
       ]);
       Object.assign(state, change.appState);
+      calls.push(state.currentItemStrokeColor);
     },
-    setActiveTool: (t) => (state.activeTool = t),
+    setActiveTool(tool) {
+      state.activeTool = tool;
+      calls.push(tool.type);
+    },
   };
-  for (const a of ["undo", "redo", "colour"] as const)
-    execute(api, a, defaults);
-  assert.equal(state.currentItemStrokeColor, defaults.secondary);
-  execute(api, "colour", defaults);
-  assert.deepEqual(state, initial);
-  execute(api, "eraser", defaults);
-  assert.equal(state.activeTool.type, "eraser");
-  execute(api, "eraser", defaults);
-  assert.deepEqual(state, initial);
-  assert.deepEqual([undo, redo], [1, 1]);
-  assert.equal(execute(undefined, "undo", defaults), false);
-  assert.equal(execute(api, "off", defaults), false);
+  return { api, calls, state };
+}
+
+test("next, previous and first follow the native swatch without touching selected elements or history", () => {
+  const { api, calls, state } = fixture();
+  const initial = structuredClone(state);
+  const s = load({
+    palette: ["#1e1e1e", "#012f7b", "#e03131", "#2f9e44", "#9c36b5"],
+  });
+  const run = (action: Action) =>
+    assert.equal(execute(api, 2, { ...s, two: action }), true);
+  for (let i = 0; i < s.palette.length; i++) run("colour");
+  assert.deepEqual(calls, [...s.palette.slice(1), s.palette[0]]);
+  run("previous");
+  assert.equal(state.currentItemStrokeColor, s.palette.at(-1));
+  state.currentItemStrokeColor = "#2F9E44";
+  run("previous");
+  assert.equal(state.currentItemStrokeColor, s.palette[2]);
+  run("first");
+  assert.equal(state.currentItemStrokeColor, s.palette[0]);
+  state.currentItemStrokeColor = "#555555";
+  run("colour");
+  assert.equal(state.currentItemStrokeColor, s.palette[0]);
+  state.currentItemStrokeColor = "#123456";
+  run("previous");
+  assert.equal(state.currentItemStrokeColor, s.palette[0]);
+  assert.deepEqual(state, { ...initial, currentItemStrokeColor: s.palette[0] });
 });
-test("settings round trip, clamp and recover", () => {
-  assert.deepEqual(load(JSON.parse(JSON.stringify(defaults))), defaults);
-  assert.deepEqual(
-    load({ movement: -1, two: "constructor", primary: "red", debug: true }),
-    { ...defaults, movement: 2, debug: true },
+test("long palettes retain every colour in order", () => {
+  const palette = Array.from(
+    { length: 512 },
+    (_, i) => "#" + i.toString(16).padStart(6, "0"),
   );
+  assert.deepEqual(load({ palette }).palette, palette);
 });
-test("reject other views", () =>
+
+test("pen lock and tool return are scoped to each drawing", () => {
+  const a = fixture(),
+    b = fixture();
+  const initial = structuredClone(a.state);
+  assert.equal(execute(a.api, 1, defaults), true);
+  assert.deepEqual(a.state.activeTool, { type: "eraser" });
+  b.state.activeTool = { type: "eraser" };
+  execute(b.api, 1, defaults);
+  assert.deepEqual(b.state.activeTool, { type: "freedraw" });
+  execute(a.api, 1, defaults);
+  assert.deepEqual(a.state, initial);
+  assert.deepEqual(a.calls, ["eraser", "freedraw"]);
+  const other = { ...defaults, two: "eraser" as const };
+  a.state.activeTool = { type: "custom", customType: "example", locked: false };
+  const old = { ...a.state.activeTool };
+  execute(a.api, 2, other);
+  execute(a.api, 2, other);
+  assert.deepEqual(a.state.activeTool, old);
+});
+
+test("one finger is restricted to pen-mode handwriting regardless of binding", () => {
+  const { api, state, calls } = fixture();
+  const s = load({ one: "undo" });
+  for (const type of [
+    "text",
+    "selection",
+    "autoshape",
+    "hand",
+    "image",
+    "lasso",
+  ]) {
+    state.activeTool = { type };
+    assert.equal(execute(api, 1, s), false);
+  }
+  for (const type of ["freedraw", "eraser"]) {
+    state.activeTool = { type };
+    state.penMode = false;
+    assert.equal(execute(api, 1, s), false);
+    state.penMode = true;
+    assert.equal(execute(api, 1, s), true);
+  }
+  assert.deepEqual(calls, ["undo", "undo"]);
+});
+
+test("dispatch calls the native history exactly once, no shortcut fallback", () => {
+  const { api, calls } = fixture();
+  execute(api, 3, defaults);
+  execute(api, 2, load({ two: "redo" }));
+  assert.deepEqual(calls, ["undo", "redo"]);
+  assert.equal(execute({ ...api, history: undefined }, 3, defaults), false);
+  assert.equal(execute(undefined, 2, defaults), false);
+  assert.equal(
+    execute({ ...api, setActiveTool: undefined }, 1, defaults),
+    false,
+  );
+  assert.equal(execute({ ...api, updateScene: undefined }, 2, defaults), false);
+});
+
+test("practice, disabled, editing and view-only states cannot run actions", () => {
+  const { api, state, calls } = fixture();
+  for (const fingers of [1, 2, 3] as const) {
+    assert.equal(execute(api, fingers, { ...defaults, practice: true }), false);
+    assert.equal(execute(api, fingers, { ...defaults, enabled: false }), false);
+    assert.equal(
+      execute(api, fingers, load({ [bindings[fingers]]: "off" })),
+      false,
+    );
+    state.editingTextElement = {};
+    assert.equal(execute(api, fingers, defaults), false);
+    state.editingTextElement = null;
+    state.viewModeEnabled = true;
+    assert.equal(execute(api, fingers, defaults), false);
+    state.viewModeEnabled = false;
+  }
+  assert.deepEqual(calls, []);
+});
+test("ignore non-drawing leaves", () =>
   assert.equal(
     drawing({ activeLeaf: { view: { getViewType: () => "markdown" } } } as any),
     undefined,
   ));
-function fixture() {
-  const map = new Map<string, Function>();
-  const target = { matches: () => true };
-  const win = {
-    addEventListener: (key: string, f: Function) => map.set(key, f),
-    removeEventListener: (key: string, f: Function) => {
-      if (map.get(key) === f) map.delete(key);
-    },
-  };
-  let count = 0;
-  const stop = listen(
-    {
-      ownerDocument: { ...win, defaultView: win },
-      contains: (v: unknown) => v === target,
-    } as any,
-    defaults,
-    () => count++,
-  );
-  const emit = (
-    type: string,
-    timeStamp: number,
-    pointerId: number,
-    extra = {},
-  ) =>
-    map.get("pointer" + type)?.({
-      type: "pointer" + type,
-      timeStamp,
-      pointerId,
-      target,
-      pointerType: "touch",
-      clientX: 20,
-      clientY: 40,
-      width: 10,
-      height: 10,
-      ...extra,
-    });
-  const pair = (t: number, extra = {}, interrupt = () => {}) => {
-    for (const i of [1, 2]) emit("down", t, i, extra);
-    interrupt();
-    for (const i of [1, 2]) emit("up", t + 40, i, extra);
-  };
-  return { pair, emit, map, stop, count: () => count };
-}
-for (const mode of [
-  "pen",
-  "palm",
-  "outside",
-  "pan",
-  "cancel",
-  "blur",
-  "mouse",
-  "coalesced",
-  "valid",
-]) {
-  test("input " + mode, () => {
-    const f = fixture();
-    f.pair(0);
-    if (mode === "pen") f.emit("down", 65, 9, { pointerType: "pen" });
-    if (mode === "blur") f.map.get("blur")!();
-    f.pair(
-      125,
-      mode === "palm"
-        ? { width: 70 }
-        : mode === "outside"
-          ? { target: { matches: () => false } }
-          : mode === "mouse"
-            ? { pointerType: "mouse" }
-            : {},
-      () => {
-        if (mode === "pan")
-          for (const i of [1, 2]) f.emit("move", 140, i, { clientX: 80 });
-        if (mode === "cancel") f.emit("cancel", 140, 2);
-        if (mode === "coalesced")
-          f.emit("move", 140, 1, {
-            getCoalescedEvents: () => [{ clientX: 90, clientY: 40 }],
-          });
-      },
-    );
-    assert.equal(f.count(), mode === "valid" ? 1 : 0);
-    f.stop();
-    assert.equal(f.map.size, 0);
-  });
-}

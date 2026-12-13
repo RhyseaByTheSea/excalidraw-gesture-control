@@ -1,17 +1,21 @@
-import { diagnostics } from "./debug";
 import { Plugin, Notice } from "obsidian";
+import { diagnostics } from "./debug";
 import { Controls } from "./settings";
-import { load } from "./config";
+import { isLegacy, load, snapshot } from "./config";
 import { listen } from "./input";
 import { drawing } from "./integration";
-import { execute, actions } from "./actions";
+import { actions, bindings, execute } from "./actions";
+
 export default class Control extends Plugin {
   options = load(null);
   private disposed = false;
   private stop?: () => void;
   private writes = Promise.resolve();
+
   async onload() {
-    this.options = load(await this.loadData());
+    const saved = await this.loadData();
+    this.options = load(saved);
+    if (isLegacy(saved)) this.persist();
     this.addSettingTab(new Controls(this));
     const w = this.app.workspace;
     this.register(() => {
@@ -22,15 +26,21 @@ export default class Control extends Plugin {
     this.registerEvent(w.on("file-open", this.bind));
     w.onLayoutReady(this.bind);
   }
+
   changed() {
     this.bind();
-    const snapshot = { ...this.options };
+    this.persist();
+  }
+
+  private persist() {
+    const data = snapshot(this.options);
     this.writes = this.writes
-      .then(() => this.saveData(snapshot))
+      .then(() => this.saveData(data))
       .catch(() => {
         new Notice("Gesture settings could not be saved.");
       });
   }
+
   private bind = () => {
     this.stop?.();
     this.stop = undefined;
@@ -38,23 +48,24 @@ export default class Control extends Plugin {
       w = this.app.workspace,
       view = drawing(w);
     if (this.disposed || !s.enabled || !view) return;
-    const report = diagnostics(s.debug);
+    const { report, clear } = diagnostics(s);
     const pending = new Set<ReturnType<typeof setTimeout>>();
     const detach = listen(
       view.containerEl,
       s,
       (n) => {
+        const action = s[bindings[n]];
+        if (s.practice || action === "off") return;
+        // Allow the engine's pointer-up handlers to finish before dispatch.
         const timer = setTimeout(() => {
           pending.delete(timer);
           if (drawing(w) !== view) return;
-          const action = n === 2 ? s.two : s.three;
-          if (action === "off") return;
           try {
-            const ok = execute(view.excalidrawAPI, action, s);
+            const ok = execute(view.excalidrawAPI, n, s);
             if (s.feedback || s.debug)
-              new Notice(ok ? actions[action] : "Gesture unavailable", 750);
+              new Notice(ok ? actions[action] : "Gesture unavailable", 900);
           } catch {
-            if (s.debug) new Notice("Excalidraw action failed");
+            report?.("Excalidraw action failed");
           }
         }, 0);
         pending.add(timer);
@@ -64,6 +75,7 @@ export default class Control extends Plugin {
     this.stop = () => {
       detach();
       pending.forEach((timer) => clearTimeout(timer));
+      clear();
     };
   };
 }

@@ -1,13 +1,21 @@
 import { Notice } from "obsidian";
-// Limit notices during handwriting. Never log coordinates or drawing data.
-export function diagnostics(enabled: boolean) {
-  let last = -Infinity;
-  return (message: string) => {
-    if (!enabled) return;
-    const now = Date.now();
-    if (now - last < 500) return;
-    last = now;
-    console.debug("[Gesture Control]", message);
-    new Notice("Gestures • " + message, 1000);
+import type { Settings } from "./config";
+
+// The second tap can arrive while the first notice is still visible.
+// Replace the first reading so even very fast pairs show their final outcome.
+export function diagnostics({ practice, debug }: Settings) {
+  let visible: Notice | undefined;
+  const clear = () => {
+    visible?.hide();
+    visible = undefined;
   };
+  const report = (message: string) => {
+    if (debug) console.debug("[Gesture Control]", message);
+    clear();
+    visible = new Notice(
+      (practice ? "Practice · " : "Gestures · ") + message,
+      practice ? 3500 : 1600,
+    );
+  };
+  return { report: practice || debug ? report : undefined, clear };
 }

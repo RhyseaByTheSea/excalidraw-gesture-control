@@ -1,8 +1,14 @@
 import type { Workspace, View } from "obsidian";
+export interface Tool {
+  type: string;
+  locked?: boolean;
+  customType?: string;
+}
 export interface Engine {
   getAppState(): {
     currentItemStrokeColor: string;
-    activeTool: { type: string; locked?: boolean };
+    activeTool: Tool;
+    penMode?: boolean;
     viewModeEnabled?: boolean;
     editingTextElement?: unknown;
   };
@@ -11,7 +17,7 @@ export interface Engine {
     appState: { currentItemStrokeColor: string };
     captureUpdate: "NEVER";
   }) => void;
-  setActiveTool?: (tool: { type: string; locked?: boolean }) => void;
+  setActiveTool?: (tool: Tool) => void;
 }
 export function drawing(w: Workspace) {
   const view = w.activeLeaf?.view as
