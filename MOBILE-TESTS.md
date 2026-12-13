@@ -1,4 +1,4 @@
-# Device checklist for v0.2.1
+# Device checklist for v0.2.2
 
 **Physical verification pending.** Use a disposable drawing. Record device, OS, Obsidian and Excalidraw versions, pen model and timing settings. Compare against the same drawing with the companion disabled. The defaults below assume a new install. Check your bindings after upgrading.
 
@@ -10,8 +10,11 @@
 - [ ] Disable practice. Drag one finger a few pixels, pan a full page, pan back, pan twice quickly and mix a tap with a short drag. Check both axes and repeat with eraser active. The canvas should move normally without a tool change, colour change, stroke or undo.
 - [ ] Pinch, pan with two fingers, rotate and rest the palm during handwriting. Check for accidental actions, dots, selection changes and text boxes.
 
-- [ ] Switch through all six timing presets. Check that the five Advanced sliders update and one-finger panning stays available. For Staggered, try landing the third finger a little later while the other two are still touching.
+- [ ] Switch through all six timing presets. Check that the seven Advanced sliders update and one-finger panning stays available. For Staggered, try landing the third finger a little later while the other two are still touching.
 - [ ] Adjust one slider by 1 ms, confirm Custom appears, then restart and verify the value. Reapply Relaxed and check the original timings return without changing colours or bindings.
+
+- [ ] Choose Fast. Try two double taps in rapid succession. Expect two actions. A third tap by itself must not repeat the action. Try a slow second tap just inside the half-second window.
+- [ ] In practice mode, try two- and three-finger taps with one finger landing as another lifts. Check the displayed overlap and offset. Try incomplete groups and drags and confirm they do not match.
 
 ## Writing and commands
 

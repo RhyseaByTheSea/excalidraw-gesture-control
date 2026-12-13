@@ -14,7 +14,7 @@ In the engine's App.tsx, history.undo and history.redo dispatch native actions. 
 
 ## Recognition and lifecycle
 
-[Mobile Pinch Zoom](https://github.com/hata-suriiken/obsidian-mobile-pinch-zoom/blob/29a59ee/main.js) uses a two-touch distance ratio and excludes views with their own zoom. Here each finger has its own movement budget, so a pan, a pinch with a stationary midpoint or an excursion followed by a return can invalidate a tap. Coalesced samples are considered when available. Reject contacts wider or taller than 48 CSS pixels as possible palms. Fingers must overlap and arrive within the configured spread. Both groups must have the same size and centres within the larger of 42 CSS pixels or twice the movement budget. The gap starts at final release. A match consumes both taps before dispatch.
+[Mobile Pinch Zoom](https://github.com/hata-suriiken/obsidian-mobile-pinch-zoom/blob/29a59ee/main.js) uses a two-touch distance ratio and excludes views with their own zoom. Here each finger has its own movement budget, so a pan, a pinch with a stationary midpoint or an excursion followed by a return can invalidate a tap. Coalesced samples are considered when available. Reject contacts wider or taller than 48 CSS pixels as possible palms. Fingers must overlap and arrive within the configured spread. Both groups must have the same size and centres within the configured distance. The gap starts at final release. A match consumes both taps before dispatch.
 
 Listen on the active view's window to catch release outside the canvas. Check every origin against the interactive canvas and view container. Reset on cancellation, blur, visibility change, file or leaf switch and settings edits. Schedule the action for the next event loop turn so the drawing engine can finish pointer-up processing first. Verify the active view again and cancel pending callbacks on teardown. No polling or persistent drawing references. Settings writes are serialized.
 
@@ -22,7 +22,7 @@ The recognizer emits a finger count. Extend the count filter, binding schema and
 
 ## Version 0.2.0
 
-The native touchstart path in the 2.30.0 drawing engine can evaluate a second tap before the remaining fingers arrive. Leave native settings alone and ask users to disable the double-tap eraser in Excalidraw. The companion waits for the final lift. Finger count is the peak number of simultaneous touch IDs. Reject a replacement finger after partial release. Consume mismatches in full so a 3 + 2 + 2 sequence cannot accidentally execute the two-finger action. A fresh tap after the interval starts another pair. There is no minimum spacing threshold. If the device reports two contacts twice, the only observable pair is 2 + 2.
+The native touchstart path in the 2.30.0 drawing engine can evaluate a second tap before the remaining fingers arrive. Leave native settings alone and ask users to disable the double-tap eraser in Excalidraw. The companion waits for the final lift. Finger count is the peak number of simultaneous touch IDs. Version 0.2.0 rejected any new finger after partial release. See below for the current overlap rule. Consume mismatches in full so a 3 + 2 + 2 sequence cannot accidentally execute the two-finger action. A fresh tap after the interval starts another pair. There is no minimum spacing threshold. If the device reports two contacts twice, the only observable pair is 2 + 2.
 
 ### One-finger navigation
 
@@ -35,3 +35,11 @@ Only fire a one-finger action in pen mode with freedraw or eraser active. Never 
 Version 2 of the saved settings schema stores three bindings and an ordered palette. Retain the original colour action identifier for forward cycling. Migrate old primary and secondary colours, bindings and toggles, applying relaxed thresholds once. Save immutable snapshots in sequence and retain the first two colours as legacy fields for rollback. Validate distinct six-digit colours on load and edit. Follow the native stroke colour rather than a separate cursor so native picks and drawing switches do not leave a stale index.
 
 Keep tool type, lock and applicable custom type in a weak map per drawing engine. A one-finger return from eraser always selects freehand, restoring the remembered pen lock when available. The other bindings can restore a previously active drawing tool. No drawing data or settings are transmitted by the companion.
+
+## Version 0.2.2
+
+After the first full tap, the next first contact must be inside the inclusive gap window. Its remaining contacts and final lift can occur beyond that deadline. A match consumes both taps and dispatches on the next event-loop turn after pointer-up. Cooldown only affects the start of another pair. No timer waits for an exact cadence.
+
+For rapid multi-finger pairs, the first contact after a partial lift can begin a second group. Track the trailing IDs separately until release. Reject a third group, too many simultaneous contacts, a second group lifting before the first finishes, excessive overlap, or unequal final counts. Apply movement, pen and cancellation checks to both groups throughout. A one-finger gesture can never use this handoff. Practice mode shows measured gap or overlap and the distance between tap centres.
+
+Schema 3 adds independent limits for multi-finger overlap and between-tap distance. Map exact schema 2 profiles to their new presets. Keep existing custom values, with the new fields initially taken from Relaxed.

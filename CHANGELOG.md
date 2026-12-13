@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 — 2026-12-13
+
+- Widen the double-tap windows and adjust all six presets. Fast accepts a gap of 0–500 ms with zero cooldown.
+- Recognise brief overlap between two complete multi-finger taps. Give the second tap its own position tolerance.
+- Show overlap and offset in practice mode. Keep one-finger panning priority and preserve customised timing on upgrade.
+
 ## 0.2.1 — 2026-12-13
 
 - Add Fast, Precise, Balanced, Staggered and Extra relaxed alongside Relaxed in the Timing preset menu.
