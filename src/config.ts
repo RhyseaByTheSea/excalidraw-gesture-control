@@ -1,6 +1,6 @@
 import { hex, readPresets, colours, type PenPreset } from "./pens";
 import { upgradePreset } from "./presets";
-import { limits } from "./gesture";
+import { contactLimits, limits } from "./gesture";
 import { actions, type Action } from "./actions";
 
 export { hex };
@@ -9,6 +9,7 @@ export const defaults = {
   ...limits,
   enabled: true,
   ignorePen: true,
+  maxContact: contactLimits.default,
   feedback: false,
   debug: false,
   practice: false,
@@ -80,6 +81,12 @@ export function load(data: unknown): Settings {
     ),
   };
   if (s.pens.length) s.palette = colours(s);
+  const maxContact = values.maxContact;
+  if (typeof maxContact === "number" && Number.isFinite(maxContact))
+    s.maxContact = Math.min(
+      contactLimits.max,
+      Math.max(contactLimits.min, Math.round(maxContact)),
+    );
   const point = values.position;
   if (
     point &&

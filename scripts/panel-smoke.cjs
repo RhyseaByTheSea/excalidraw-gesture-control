@@ -500,10 +500,12 @@ async function test(browser) {
     console.log(
       "Dismissal, keyboard, native changes, Zen, fullscreen, floating modal avoidance OK",
     );
-    const group = async (n, x = 50, y = 750) => {
+    const group = async (n, x = 50, y = 750, radius = 1) => {
       const touchPoints = Array.from({ length: n }, (_, i) => ({
-        x: x + i * 9,
+        x: x + i * (2 * radius + 7),
         y,
+        radiusX: radius,
+        radiusY: radius,
         id: i,
       }));
       await cdp.send("Input.dispatchTouchEvent", {
@@ -623,9 +625,9 @@ async function test(browser) {
       assert.equal(await page.evaluate(() => updates.length), writes);
     };
     const cleanPair = async () => {
-      await group(3);
+      await group(3, 100, 750, 42);
       await checkActions();
-      await group(3);
+      await group(3, 100, 750, 42);
       expected.push("undo");
       await checkActions();
     };
@@ -665,16 +667,20 @@ async function test(browser) {
       document.dispatchEvent(new Event("visibilitychange")),
     );
     await cleanPair();
+    // A 130px contact exceeds the new limit. A 100px fingertip does not.
+    await group(2, 100, 750, 65);
+    await group(2, 100, 750, 65);
+    await checkActions();
     for (const tool of ["eraser", "freedraw"]) {
-      await group(1);
+      await group(1, 100, 750, 50);
       await checkActions();
-      await group(1);
+      await group(1, 100, 750, 50);
       expected.push(tool);
       await checkActions();
     }
-    await group(2);
+    await group(2, 100, 750, 60);
     await checkActions();
-    await group(2);
+    await group(2, 100, 750, 60);
     await frames();
     assert.equal(await page.evaluate(() => updates.length), writes + 1);
     assert.equal((await engine()).currentItemStrokeColor, edited.colour);

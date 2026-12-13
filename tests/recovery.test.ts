@@ -5,7 +5,7 @@ import { presets } from "../src/presets";
 
 const profile = presets.find((p) => p.name === "Extra relaxed")!.values;
 const pen = { pointerType: "pen", isPrimary: true };
-const palm = { width: 60, height: 54 };
+const palm = { width: 160, height: 134 };
 const outside = { target: { matches: () => false } };
 async function settle() {
   for (let i = 0; i < 2; i++)

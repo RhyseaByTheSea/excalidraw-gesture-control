@@ -8,9 +8,17 @@ interface InputHooks {
 
 type Contact = Touch & { touchType?: string };
 
+function touchPoint(event: PointerEvent) {
+  return {
+    x: event.clientX,
+    y: event.clientY,
+    size: Math.max(event.width ?? 0, event.height ?? 0),
+  };
+}
+
 export function listen(
   root: HTMLElement,
-  config: Limits & { ignorePen: boolean },
+  config: Limits & { ignorePen: boolean; maxContact?: number },
   fire: (n: FingerCount, canvas: Element) => void,
   report?: (message: string) => void,
   readViewport?: () => string,
@@ -133,8 +141,7 @@ export function listen(
     // A late cancel or capture loss from an abandoned stream must not spoil
     // a completed first tap or a new group which reused the pointer ID.
     if (!down && !detector.tracks(id, e.timeStamp)) return;
-    const point = { x: e.clientX, y: e.clientY };
-    const palm = Math.max(e.width, e.height) > 48;
+    const point = touchPoint(e);
     if (down) {
       lastDown = e.timeStamp;
       const target = e.target as Element | null;
@@ -153,7 +160,6 @@ export function listen(
         detector.reject("Outside canvas");
       }
       if (config.ignorePen && pens.size) detector.reject("Pen active");
-      if (palm) detector.reject("Wide contact");
       if (hooks.trace) {
         trace("Touch down");
         if (inside && detector.blocked)
@@ -169,15 +175,12 @@ export function listen(
       }
       return;
     }
-    if (cancel || palm)
-      detector.reject(cancel ? "Pointer cancelled" : "Wide contact");
+    if (cancel) detector.reject("Pointer cancelled");
     if (move) {
       if (e.buttons || e.pressure) fingersEnded = false;
-      if (detector.blocked) return;
+      if (detector.blocked && !report) return;
       for (const sample of e.getCoalescedEvents?.() ?? []) {
-        if (Math.max(sample.width, sample.height) > 48)
-          detector.reject("Wide contact");
-        detector.move(id, { x: sample.clientX, y: sample.clientY });
+        detector.move(id, touchPoint(sample));
       }
       detector.move(id, point);
     } else {

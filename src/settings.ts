@@ -2,6 +2,7 @@ import { PluginSettingTab, Setting } from "obsidian";
 import type Control from "./main";
 import { actions, type Action } from "./actions";
 import { load, ranges } from "./config";
+import { contactLimits } from "./gesture";
 import { movePen } from "./pens";
 import { widthNames } from "./penPanel";
 import { applyPreset, matchingPreset, presets } from "./presets";
@@ -81,6 +82,26 @@ export class Controls extends PluginSettingTab {
 
     const advanced = el.createEl("details", { cls: "ecg-advanced" });
     advanced.createEl("summary", { text: "Advanced" });
+    const contactLabel = "Maximum finger contact (CSS px)";
+    const hint = () =>
+      s.maxContact +
+      " px per finger. Raise this if Practice mode reports “Wide contact” for your fingertips. Lower it if your palm triggers gestures.";
+    const contactRow = new Setting(advanced)
+      .setName(contactLabel)
+      .setDesc(hint());
+    contactRow.addSlider((slider) => {
+      slider.sliderEl.setAttribute("aria-label", contactLabel);
+      slider
+        .setLimits(contactLimits.min, contactLimits.max, 1)
+        .setValue(s.maxContact)
+        .setDynamicTooltip()
+        .onChange((value) => {
+          if (s.maxContact === value) return;
+          s.maxContact = value;
+          contactRow.setDesc(hint());
+          h.changed();
+        });
+    });
     const timing = advanced.createDiv();
     this.renderTiming(timing, presetRow);
     toggle("debug", "Debug mode", advanced).setDesc(
@@ -89,7 +110,7 @@ export class Controls extends PluginSettingTab {
     new Setting(advanced)
       .setName("Restore defaults")
       .setDesc(
-        "Reset gestures and timing. Keep saved pens and the button position.",
+        "Reset gestures, contact size and timing. Keep saved pens and the button position.",
       )
       .addButton((b) =>
         b.setButtonText("Reset").onClick(() => {

@@ -244,7 +244,7 @@ for (const mode of [
       () => {
         switch (mode) {
           case "palm":
-            f.emit("move", 140, 1, { width: 62 });
+            f.emit("move", 140, 1, { width: 162 });
             break;
           case "cancel":
             f.emit("cancel", 140, 2);

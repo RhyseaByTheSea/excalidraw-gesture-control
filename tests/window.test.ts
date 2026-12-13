@@ -4,6 +4,7 @@ import { Detector, type Limits } from "../src/gesture";
 import { presets } from "../src/presets";
 
 const fast = presets.find((p) => p.name === "Fast")!.values;
+const balanced = presets.find((p) => p.name === "Balanced")!.values;
 const point = (i: number, offset = 0) => ({ x: 100 + 26 * i + offset, y: 100 });
 
 function tap(d: Detector, t: number, count: number, offset = 0) {
@@ -126,3 +127,64 @@ test("a cancelled overlap cannot trigger a pair", () => {
   assert.equal(tap(d, 100, 2), undefined);
   assert.equal(tap(d, 130, 2), 2);
 });
+
+// Some event streams deliver the whole second set of downs while the first
+// set's final up is still outstanding. Only the event order changes here.
+function replay(
+  count: number,
+  trailingLift: number,
+  stagger: number,
+  secondCount = count,
+  cancelled = false,
+  options = balanced,
+) {
+  const d = new Detector(options);
+  const events: { time: number; run: () => void }[] = [];
+  const matches: number[] = [];
+  function contact(id: number, i: number, down: number, up: number) {
+    const p = point(i);
+    events.push({ time: down, run: () => d.down(id, p, down) });
+    events.push({
+      time: up,
+      run: () => {
+        if (cancelled && id === count - 1) d.reject("Pointer cancelled");
+        const match = d.up(id, p, up);
+        if (match) {
+          assert.ok(!d.active);
+          matches.push(match);
+        }
+      },
+    });
+  }
+  for (let i = 0; i < count; i++)
+    contact(i, i, 10 * i, i === count - 1 ? trailingLift : 42 + i * 5);
+  for (let i = 0; i < secondCount; i++)
+    contact(10 + i, i, 80 + i * stagger, 180 + 2 * i);
+  for (const event of events.sort((a, b) => a.time - b.time)) event.run();
+  assert.equal(d.active, false);
+  return matches;
+}
+
+for (const n of [2, 3]) {
+  test(`Balanced accepts all in-window landing orders for ${n} fingers`, () => {
+    for (let overlap = 1; overlap <= balanced.overlap; overlap++) {
+      for (let stagger = 1; stagger <= 25; stagger++) {
+        assert.deepEqual(
+          replay(n, 80 + overlap, stagger),
+          [n],
+          "overlap " + overlap + " ms and stagger " + stagger + " ms",
+        );
+      }
+    }
+  });
+  test(`full ${n}-finger overlap requires equal counts, no interruption and an allowed window`, () => {
+    assert.deepEqual(replay(n, 106, 3), []);
+    assert.deepEqual(
+      replay(n, 98, 3, n, false, { ...balanced, overlap: 0 }),
+      [],
+    );
+    assert.deepEqual(replay(n, 98, 3, n, true), []);
+    assert.deepEqual(replay(n, 98, 3, n - 1), []);
+    assert.deepEqual(replay(n, 98, 3, n + 1), []);
+  });
+}

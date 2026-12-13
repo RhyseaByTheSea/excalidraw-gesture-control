@@ -8,8 +8,10 @@ export const limits = {
   overlap: 40,
 };
 export type Limits = typeof limits;
+// CSS pixels reported for one touch, independent of the tap timing preset.
+export const contactLimits = { min: 32, max: 240, default: 120 };
 export type FingerCount = 1 | 2 | 3;
-type Point = { x: number; y: number };
+type Point = { x: number; y: number; size?: number };
 type Tap = Point & {
   count: number;
   end: number;
@@ -19,7 +21,12 @@ type Tap = Point & {
 };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-function summary(status: string, tap: Tap, prev?: Tap) {
+function summary(
+  status: string,
+  tap: Tap,
+  prev: Tap | undefined,
+  maxContact: number,
+) {
   const samples = prev ? [prev, tap] : [tap];
   const count = samples.map((t) => t.count).join(" + ");
   const duration = samples.map((t) => Math.round(t.duration)).join("/");
@@ -34,13 +41,19 @@ function summary(status: string, tap: Tap, prev?: Tap) {
       " px"
     : "";
   const unit = count === "1" ? "finger" : "fingers";
-  return `${status} · ${count} ${unit} · tap ${duration} ms · spread ${spread} ms${timing}`;
+  // Round up so even a fractional reading over the limit is clear.
+  const sizes = samples.map((t) => Math.ceil(t.size ?? 0));
+  const contact = sizes.some(Boolean)
+    ? " · contact " + sizes.join("/") + " px · limit " + maxContact + " px"
+    : "";
+  return `${status} · ${count} ${unit}${contact} · tap ${duration} ms · spread ${spread} ms${timing}`;
 }
 
 class ContactGroup {
   readonly fingers = new Map<number, Point & { down: number }>();
   private sum = { x: 0, y: 0 };
   private spread = 0;
+  widest = 0;
   peak = 0;
   constructor(
     readonly start: number,
@@ -58,6 +71,7 @@ class ContactGroup {
       x: this.sum.x / this.peak,
       y: this.sum.y / this.peak,
       count: this.peak,
+      size: this.widest,
       end,
       duration: end - this.start,
       spread: this.spread,
@@ -74,13 +88,22 @@ export class Detector {
   private rejection?: string;
   private ready = -Infinity;
   constructor(
-    private config: Limits,
+    private config: Limits & { maxContact?: number },
     private report?: (message: string) => void,
     private readViewport?: () => string | undefined,
   ) {}
 
   get active() {
     return !!this.current;
+  }
+
+  private get maxContact() {
+    return this.config.maxContact ?? contactLimits.default;
+  }
+
+  private measure(group: ContactGroup, size = 0) {
+    if (size > group.widest) group.widest = size;
+    if (size > this.maxContact) this.reject("Wide contact");
   }
 
   get contacts() {
@@ -139,20 +162,22 @@ export class Detector {
     }
     const group = this.current;
     group.add(id, p, t);
-    if (
-      group.peak > 3 ||
-      (this.trailing &&
-        group.fingers.size + this.trailing.fingers.size > this.trailing.peak)
-    )
+    this.measure(group, p.size);
+    // During a handoff, the last up of tap one can arrive after all the
+    // downs of tap two. Count each contact in its own tap. We still require
+    // equal peaks, a bounded overlap and the first tap to finish lifting first.
+    if (group.peak > 3 || (this.trailing && group.peak > this.trailing.peak))
       this.reject("Too many fingers");
     if (t - group.start > this.config.spread)
       this.reject("Fingers arrived too late");
   }
 
   move(id: number, p: Point) {
-    const origin =
-      this.current?.fingers.get(id) ?? this.trailing?.fingers.get(id);
-    if (origin && distance(origin, p) > this.config.movement)
+    const group = this.trailing?.fingers.has(id) ? this.trailing : this.current;
+    const origin = group?.fingers.get(id);
+    if (!group || !origin) return;
+    this.measure(group, p.size);
+    if (distance(origin, p) > this.config.movement)
       this.reject("Movement exceeded");
   }
 
@@ -196,26 +221,35 @@ export class Detector {
     if (tap.duration < tap.spread || tap.spread < 0)
       reason ??= "Invalid timing";
     if (reason || (n !== 1 && n !== 2 && n !== 3)) {
-      this.report?.(summary(reason ?? "Invalid count", tap, prev));
+      this.report?.(
+        summary(reason ?? "Invalid count", tap, prev, this.maxContact),
+      );
       return;
     }
     if (!prev || gap > this.config.interval) {
       this.first = tap;
       this.report?.(
-        summary(prev ? "Gap too long, restarting" : "First tap", tap, prev),
+        summary(
+          prev ? "Gap too long, restarting" : "First tap",
+          tap,
+          prev,
+          this.maxContact,
+        ),
       );
       return;
     }
     if (prev.count !== n) {
-      this.report?.(summary("Finger count mismatch", tap, prev));
+      this.report?.(
+        summary("Finger count mismatch", tap, prev, this.maxContact),
+      );
       return;
     }
     if (distance(prev, tap) > this.config.distance) {
-      this.report?.(summary("Taps too far apart", tap, prev));
+      this.report?.(summary("Taps too far apart", tap, prev, this.maxContact));
       return;
     }
     this.ready = t + this.config.cooldown;
-    this.report?.(summary("Matched", tap, prev));
+    this.report?.(summary("Matched", tap, prev, this.maxContact));
     return n;
   }
 }
