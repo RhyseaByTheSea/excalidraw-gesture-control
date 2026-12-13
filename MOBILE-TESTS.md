@@ -1,4 +1,4 @@
-# Device checklist for v0.2.0
+# Device checklist for v0.2.1
 
 **Physical verification pending.** Use a disposable drawing. Record device, OS, Obsidian and Excalidraw versions, pen model and timing settings. Compare against the same drawing with the companion disabled. The defaults below assume a new install. Check your bindings after upgrading.
 
@@ -9,6 +9,9 @@
 - [ ] Try close and staggered three-finger taps. Note whether the iPad delivers all three contacts. Check Accessibility Zoom if already enabled.
 - [ ] Disable practice. Drag one finger a few pixels, pan a full page, pan back, pan twice quickly and mix a tap with a short drag. Check both axes and repeat with eraser active. The canvas should move normally without a tool change, colour change, stroke or undo.
 - [ ] Pinch, pan with two fingers, rotate and rest the palm during handwriting. Check for accidental actions, dots, selection changes and text boxes.
+
+- [ ] Switch through all six timing presets. Check that the five Advanced sliders update and one-finger panning stays available. For Staggered, try landing the third finger a little later while the other two are still touching.
+- [ ] Adjust one slider by 1 ms, confirm Custom appears, then restart and verify the value. Reapply Relaxed and check the original timings return without changing colours or bindings.
 
 ## Writing and commands
 

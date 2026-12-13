@@ -2,7 +2,7 @@
 
 Assign one-, two- and three-finger double taps to handwriting actions in an active Obsidian Excalidraw drawing.
 
-[Download v0.2.0](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.2.0.zip) · [Device checklist](MOBILE-TESTS.md) · [Previous version](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.1.0.zip)
+[Download v0.2.1](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.2.1.zip) · [Device checklist](MOBILE-TESTS.md) · [Previous version](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.2.0.zip)
 
 **Keep one-finger panning on.** In Settings → Excalidraw, leave **Enable single-finger panning in pen mode** on and turn **Enable double-tap eraser in pen mode** off. The plugin leaves those settings under your control. Open a spare drawing with pen mode enabled. Physical iPad and Windows touchscreen behaviour still needs testing.
 
@@ -21,9 +21,9 @@ Lift all fingers between taps. A single tap alone does nothing in this plugin. E
 1. Install and enable Excalidraw. This version targets Excalidraw 2.30.0 with Obsidian 1.8.7 or later.
 2. Close Obsidian. If upgrading, keep a backup of the existing plugin folder outside the vault.
 3. Extract the download and copy **main.js**, **manifest.json** and **styles.css** directly into `.obsidian/plugins/excalidraw-gesture-control/` in your vault. Create the folder for a new installation. Replace the shipped files in place for an upgrade. Leave **data.json** intact and avoid a second nested plugin folder. Use your custom configuration folder if you changed it.
-4. Reopen Obsidian and enable Excalidraw Gesture Control under Community plugins. Check the two Excalidraw switches above. Confirm the plugin version is 0.2.0.
+4. Reopen Obsidian and enable Excalidraw Gesture Control under Community plugins. Check the two Excalidraw switches above. Confirm the plugin version is 0.2.1.
 
-On upgrade the two existing colours become the first two palette entries. Timing switches to the relaxed preset once. Later changes persist. To roll back, close Obsidian and restore your backup or use the previous ZIP and remove the v0.2.0 stylesheet. Back up settings before rolling back. The older version only understands its original actions and two colours.
+Upgrading from 0.2.0 keeps your current settings, including any customised timing. On a first upgrade from 0.1.0 the two existing colours become the first two palette entries and timing switches to Relaxed once. To roll back, close Obsidian and restore your backup or use the previous ZIP.
 
 ## Install on iPad
 
@@ -37,15 +37,22 @@ Under **Stroke colours**, tap **Add colour** for an editable swatch. The first s
 
 Next and previous wrap around the list and follow the current native stroke colour. An unlisted colour returns to the first entry. The colour change affects subsequent strokes. Existing objects and selected elements are left alone.
 
-| Advanced control | Relaxed preset | Measured from |
-| --- | ---: | --- |
-| Double-tap interval | 500 ms | Last lift to next touchdown |
-| Tap duration | 300 ms | First touchdown to last lift |
-| Finger arrival spread | 150 ms | First to last finger landing together |
-| Finger movement | 18 CSS px | Each finger's starting point |
-| Cooldown | 120 ms | Completion of a matched pair |
+### Timing presets
 
-Use **Advanced → Use relaxed preset** to restore timing without changing colours or bindings. Leave **Ignore gestures while a pen is down** enabled when handwriting. The plugin only counts reported touch pointers. Some third-party styluses identify as fingers.
+Choose **Settings → Excalidraw Gesture Control → Timing preset**. Each option adjusts the five controls below without changing your colours, gesture bindings or pen filtering. One-finger panning takes priority with every preset.
+
+| Preset | Gap (ms) | Tap (ms) | Arrival spread (ms) | Movement (px) | Cooldown (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fast | 300 | 200 | 100 | 14 | 70 |
+| Precise | 350 | 220 | 100 | 8 | 250 |
+| Balanced | 400 | 250 | 120 | 15 | 110 |
+| Relaxed (default) | 500 | 300 | 150 | 18 | 120 |
+| Staggered | 550 | 360 | 220 | 18 | 140 |
+| Extra relaxed | 700 | 420 | 200 | 22 | 180 |
+
+The gap runs from the last lift to the next touchdown. Tap duration runs from first contact to last lift. Arrival spread measures how far apart in time fingers land. Movement is per finger in CSS pixels. Cooldown starts after a match.
+
+Try **Staggered** if your third finger lands late or **Precise** if taps trigger too easily. Adjust sliders under **Advanced** to fine-tune a preset. The menu shows **Custom** whenever your values differ from all six presets. Choosing another preset replaces manual timing values. Leave **Ignore gestures while a pen is down** enabled when handwriting. The plugin only counts reported touch pointers. Some third-party styluses identify as fingers.
 
 ## Practice and troubleshooting
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 — 2026-12-13
+
+- Add Fast, Precise, Balanced, Staggered and Extra relaxed alongside Relaxed in the Timing preset menu.
+- Keep existing timing on upgrade. Advanced slider edits show as Custom until they match a preset.
+
 ## 0.2.0 — 2026-12-13
 
 - Assign each of three double taps independently. The default actions are pen/eraser, next colour and undo.
