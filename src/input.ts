@@ -3,16 +3,17 @@ export function listen(
   root: HTMLElement,
   config: Limits & { ignorePen: boolean },
   fire: (n: 2 | 3) => void,
+  report?: (message: string) => void,
 ) {
   const doc = root.ownerDocument,
     win = doc.defaultView!;
-  let detector = new Detector(config);
+  let detector = new Detector(config, report);
   const pens = new Set<number>();
   let canvas: EventTarget | null = null;
   const reset = () => {
     pens.clear();
     canvas = null;
-    detector = new Detector(config);
+    detector = new Detector(config, report);
   };
   const handle = (e: PointerEvent) => {
     const id = e.pointerId,
@@ -44,7 +45,8 @@ export function listen(
       );
       return;
     }
-    if (cancel || palm) detector.reject();
+    if (cancel || palm)
+      detector.reject(cancel ? "Pointer cancelled" : "Wide contact");
     if (move) {
       for (const sample of e.getCoalescedEvents?.() ?? [])
         detector.move(id, { x: sample.clientX, y: sample.clientY });

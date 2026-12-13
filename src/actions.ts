@@ -43,7 +43,7 @@ export function execute(
       else {
         previous.set(api, {
           type: type === "custom" ? "freedraw" : type,
-          locked,
+          ...(locked === undefined ? {} : { locked }),
         });
         api.setActiveTool({ type: "eraser" });
       }

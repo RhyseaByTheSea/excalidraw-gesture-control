@@ -1,3 +1,4 @@
+import { diagnostics } from "./debug";
 import { Plugin, Notice } from "obsidian";
 import { Controls } from "./settings";
 import { load } from "./config";
@@ -33,17 +34,23 @@ export default class Control extends Plugin {
       w = this.app.workspace,
       view = drawing(w);
     if (!s.enabled || !view) return;
-    this.stop = listen(view.containerEl, s, (n) => {
-      if (drawing(w) !== view) return;
-      const action = n === 2 ? s.two : s.three;
-      if (action === "off") return;
-      try {
-        const ok = execute(view.excalidrawAPI, action, s);
-        if (s.feedback)
-          new Notice(ok ? actions[action] : "Gesture unavailable", 750);
-      } catch {
-        if (s.debug) new Notice("Excalidraw action failed");
-      }
-    });
+    const report = diagnostics(s.debug);
+    this.stop = listen(
+      view.containerEl,
+      s,
+      (n) => {
+        if (drawing(w) !== view) return;
+        const action = n === 2 ? s.two : s.three;
+        if (action === "off") return;
+        try {
+          const ok = execute(view.excalidrawAPI, action, s);
+          if (s.feedback || s.debug)
+            new Notice(ok ? actions[action] : "Gesture unavailable", 750);
+        } catch {
+          if (s.debug) new Notice("Excalidraw action failed");
+        }
+      },
+      report,
+    );
   };
 }

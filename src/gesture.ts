@@ -18,8 +18,12 @@ export class Detector {
   private sum = { x: 0, y: 0 };
   private invalid = false;
   private ready = -Infinity;
-  constructor(private config: Limits) {}
-  reject() {
+  constructor(
+    private config: Limits,
+    private report: (reason: string) => void = () => {},
+  ) {}
+  reject(reason = "Interrupted") {
+    if (!this.invalid && this.count >= 2) this.report(reason);
     this.invalid = true;
     this.first = undefined;
   }
@@ -38,7 +42,7 @@ export class Detector {
       this.count >= 3 ||
       t - this.start > this.config.spread
     )
-      this.reject();
+      this.reject("Contact timing or count");
     this.fingers.set(id, p);
     this.count++;
     this.sum.x += p.x;
@@ -46,7 +50,8 @@ export class Detector {
   }
   move(id: number, p: Point) {
     const origin = this.fingers.get(id);
-    if (origin && distance(origin, p) > this.config.movement) this.reject();
+    if (origin && distance(origin, p) > this.config.movement)
+      this.reject("Movement exceeded");
   }
   up(id: number, p: Point, t: number): 2 | 3 | undefined {
     if (!this.fingers.has(id)) return;
@@ -60,7 +65,7 @@ export class Detector {
       t < this.start ||
       (n !== 2 && n !== 3)
     ) {
-      this.reject();
+      this.reject("Check timing, finger count or cooldown");
       return;
     }
     const tap = { x: this.sum.x / n, y: this.sum.y / n, count: n, end: t };
@@ -76,6 +81,7 @@ export class Detector {
       this.ready = t + this.config.cooldown;
       return n;
     }
+    this.report(prev ? "Pair mismatch or timeout" : n + " fingers • first tap");
     this.first = tap;
   }
 }
