@@ -7,7 +7,7 @@ if (version !== JSON.parse(read("package.json")).version)
 const files = Object.fromEntries(
   ["main.js", "manifest.json", "styles.css"].map((f) => [
     id + "/" + f,
-    read(f),
+    Buffer.from(read(f).toString("utf8").replaceAll("\r\n", "\n")),
   ]),
 );
 const output = id + "-" + version + ".zip";
