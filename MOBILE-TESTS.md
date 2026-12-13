@@ -1,6 +1,17 @@
-# Device checklist for v0.2.2
+# Device checklist for v0.3.0
 
 **Physical verification pending.** Use a disposable drawing. Record device, OS, Obsidian and Excalidraw versions, pen model and timing settings. Compare against the same drawing with the companion disabled. The defaults below assume a new install. Check your bindings after upgrading.
+
+## Floating pen button
+
+- [ ] Upgrade a test vault from v0.2.2 with a customised palette and timing. Open a drawing. Check colour order, initial width, opacity, pressure and gesture assignments. Confirm that timing is unchanged.
+- [ ] Choose freehand. Check the button near the top left, then change colour, width, opacity and pressure in the native toolbar. The preview should follow. Switch to eraser and back to check visibility.
+- [ ] Repeat in Zen, Palm Guard and fullscreen, including Palm Guard with its controls moved. Verify both controls remain accessible. Check a light and a dark canvas.
+- [ ] Drag the button to each corner using a finger, Pencil and mouse if available. No drawing, panning, panel opening or gesture should occur. Tap to open. Rotate the iPad, resize a split view, restart Obsidian and check that it stays reachable. Reset its position in settings.
+- [ ] Tap **+**, enter a name and hex colour, change width and opacity, then dismiss without saving. Verify the next stroke uses the preview but the saved list is unchanged. Repeat with the colour picker and **Save preset**.
+- [ ] Save two matching colours with different widths. Cycle both ways, jump to the first pen and try colour-only cycling. Reorder and delete a preset, check deletion confirmation and the one-pen minimum, then restart.
+- [ ] Draw with all five widths. Test opacity at 0%, 35% and 100%. Use Apple Pencil with light and firm pressure in variable and constant modes. Compare with the native toolbar. Check the first Pencil stroke after opening a drawing and switching back from an eraser. Repeat with an Excalidraw custom brush.
+- [ ] Add enough pens to scroll. Check the panel with the keyboard open, tap outside and close with **×**. Verify taps, drags and slider edits on the controls never trigger a canvas command.
 
 ## Panning and practice
 
@@ -20,14 +31,13 @@
 
 - [ ] Write with Apple Pencil. Double-tap the screen with the pen and tap with fingers while the tip is down. No plugin gesture should fire. Repeat with a third-party pen if available.
 - [ ] Double-tap with one finger while stationary. Erase a mark, then double-tap again to restore the pen. Verify width, opacity and colour. Try in selection mode and while editing text. Check that normal editing still works.
-- [ ] Add red, green and purple, edit by hex and picker, reorder and remove entries. Check rejection of duplicates and the two-colour minimum. Restart and confirm the order.
-- [ ] Double-tap with two fingers repeatedly. Check wraparound and a native colour change mid-cycle. Select an object and check existing colours stay unchanged. Undo should skip palette changes.
+- [ ] Double-tap with two fingers repeatedly. Check preset wraparound and a native pen change mid-cycle. Check that existing strokes and selected objects stay unchanged. Undo should skip pen changes.
 - [ ] Draw A, B and C. Double-tap with three fingers. Only C should disappear. Native redo should restore C. Repeat ten times. Check that fast multi-finger taps never engage the eraser.
 - [ ] Reassign each dropdown. Check previous colour, first colour, redo and disabled. Test feedback, Advanced timing, preset and reset. Check persistence after a full restart.
 
 ## Isolation
 
 - [ ] Switch drawings ten times. Change files or background the app between taps. Check for duplicate actions or recurring console errors. Verify that toolbars, PDFs, markdown, embedded previews and inactive panes do not dispatch actions.
-- [ ] Disable the master switch, then unload the plugin. Confirm the original canvas controls still work. Repeat on Windows touch hardware if available. Mouse-only use should remain unaffected.
+- [ ] Disable the master switch, then unload the plugin. Confirm the floating controls disappear and the original canvas controls still work. Repeat on Windows touch hardware if available. Mouse-only use should remain unaffected.
 
 For failures, record the step, expected and actual result, frequency and last practice message. Omit private drawing content.

@@ -4,11 +4,11 @@
 
 Reviewed [Obsidian Excalidraw 2.30.0](https://github.com/zsviczian/obsidian-excalidraw-plugin/releases/tag/2.30.0), master 1313ba2, and the [pinned drawing engine](https://www.npmjs.com/package/@zsviczian/excalidraw/v/0.18.153) declarations and source maps. [ExcalidrawAutomate.getExcalidrawAPI](https://github.com/zsviczian/obsidian-excalidraw-plugin/blob/1313ba2/src/shared/ExcalidrawAutomate.ts) returns targetView.excalidrawAPI. Read that same public field from the active workspace leaf with view type excalidraw, verify the API at use time and leave shared Automate targeting alone. No fork or script injection required. This bridge and the interactive canvas class are version-sensitive.
 
-In the engine's App.tsx, history.undo and history.redo dispatch native actions. Issue one call with no keyboard fallback or history replacement. Read currentItemStrokeColor on every toggle. Send only that app-state key to updateScene with captureUpdate NEVER. No element payload, selection mutation or stroke reconstruction. Selected-object swatches may still show their own colours. Use setActiveTool for the optional eraser.
+In the engine's App.tsx, history.undo and history.redo dispatch native actions. Issue one call with no keyboard fallback or history replacement. Colour-only commands update just currentItemStrokeColor. Pen commands update the combination described under v0.3.0. Use updateScene with captureUpdate NEVER for both. No element payload, selection mutation or stroke reconstruction. Selected-object swatches may still show their own colours. Use setActiveTool for the optional eraser.
 
 ## Input constraints
 
-[Obsidian mobile](https://docs.obsidian.md/plugins/mobile) runs plugins in a webview. [WebKit Pointer Events](https://webkit.org/blog/9674/new-webkit-features-in-safari-13/) expose pen and touch identities. [Swipe Navigation](https://github.com/liamcain/obsidian-swipe-navigation/blob/main/src/utils.ts) tracks two contacts with Touch Events. Excalidraw itself mixes pointer drawing with touchstart handling for Pencil Scribble and double taps. Use only pointer events for recognition to avoid duplicate streams. Observe passively in capture phase, never prevent default, capture pointers or change touch-action. Ignore unsupported hardware.
+[Obsidian mobile](https://docs.obsidian.md/plugins/mobile) runs plugins in a webview. [WebKit Pointer Events](https://webkit.org/blog/9674/new-webkit-features-in-safari-13/) expose pen and touch identities. [Swipe Navigation](https://github.com/liamcain/obsidian-swipe-navigation/blob/main/src/utils.ts) tracks two contacts with Touch Events. Excalidraw itself mixes pointer drawing with touchstart handling for Pencil Scribble and double taps. Use only pointer events for recognition to avoid duplicate streams. Observe canvas gestures passively in capture phase. Limit drag handling to the floating button. Ignore unsupported hardware.
 
 [Apple Zoom](https://support.apple.com/en-gb/guide/ipad/ipad9a245e3e/ipados) can consume the three-finger double tap. Editing gestures, other plugins and native canvas handlers can also act first. A passive observer cannot guarantee suppression of native effects, including stray dots or text editing. Prefer pen mode. A stylus reported as touch, an unreported palm or movement below threshold is inherently ambiguous. Real iPad testing is required.
 
@@ -18,7 +18,7 @@ In the engine's App.tsx, history.undo and history.redo dispatch native actions. 
 
 Listen on the active view's window to catch release outside the canvas. Check every origin against the interactive canvas and view container. Reset on cancellation, blur, visibility change, file or leaf switch and settings edits. Schedule the action for the next event loop turn so the drawing engine can finish pointer-up processing first. Verify the active view again and cancel pending callbacks on teardown. No polling or persistent drawing references. Settings writes are serialized.
 
-The recognizer emits a finger count. Extend the count filter, binding schema and settings to add another gesture. New actions belong in the action registry and executor. The bundle smoke test uses an Obsidian stub to check repeated view switches and teardown. It cannot validate WebKit event delivery, native history contents, or actual Pencil interaction.
+The recogniser emits a finger count. Extend the count filter, binding schema and settings to add another gesture. New actions belong in the action registry and executor. The bundle smoke test uses an Obsidian stub to check repeated view switches and teardown. It cannot validate WebKit event delivery, native history contents, or actual Pencil interaction.
 
 ## Version 0.2.0
 
@@ -43,3 +43,21 @@ After the first full tap, the next first contact must be inside the inclusive ga
 For rapid multi-finger pairs, the first contact after a partial lift can begin a second group. Track the trailing IDs separately until release. Reject a third group, too many simultaneous contacts, a second group lifting before the first finishes, excessive overlap, or unequal final counts. Apply movement, pen and cancellation checks to both groups throughout. A one-finger gesture can never use this handoff. Practice mode shows measured gap or overlap and the distance between tap centres.
 
 Schema 3 adds independent limits for multi-finger overlap and between-tap distance. Map exact schema 2 profiles to their new presets. Keep existing custom values, with the new fields initially taken from Relaxed.
+
+## Version 0.3.0
+
+### Floating controls
+
+Excalidraw owns the drawing view's React root. [Palm Guard](https://github.com/zsviczian/obsidian-excalidraw-plugin/blob/master/ea-scripts/Palm%20Guard.md) hides native toolbars and plugin panels and places its own floating controls near the upper left. Mount an independent overlay in the active drawing's document, outside those hidden containers. Only the 52 px button and the open panel accept pointer input. Leave the surrounding canvas available for handwriting and panning.
+
+Store the button position as fractions of the available horizontal and vertical travel. Recalculate from the visible canvas bounds after layout changes and avoid occupied toolbar space. A drag moves the button without opening the panel. A tap opens the preset grid. Remove the controls and subscriptions with the drawing binding.
+
+### Pen state
+
+Subscribe to the drawing API's `onStateChange` to track the active tool and pen style. The indicator follows the active freehand pen. A separate draft holds unsaved edits. Selecting a preset or previewing its properties updates the next stroke. Only an explicit save commits the draft to settings.
+
+Pass `currentItemStrokeColor`, `currentItemStrokeWidthKey`, `currentItemStrokeVariability` and `currentItemOpacity` to `updateScene` together. Clear the legacy numeric override `currentItemStrokeWidth` so it cannot take precedence. Width keys are extraThin, thin, medium, bold and extraBold. Pressure uses Excalidraw's variable or constant mode. Actual pressure input depends on the stylus and device. Omit the elements array and set `captureUpdate` to `NEVER`.
+
+### Migration and cycling
+
+Schema 4 stores ordered pens with stable IDs. Defer building the first list until the drawing API can supply the existing pen style. Seed each old colour in order and retain bindings and timing, mapping colour cycling to whole-pen cycling. Duplicate colours are valid. Track pen identity per drawing so pens sharing a colour can be cycled independently. Separate colour-only actions preserve width, pressure and opacity.

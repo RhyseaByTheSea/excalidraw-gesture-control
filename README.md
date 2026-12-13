@@ -1,29 +1,44 @@
 # Excalidraw Gesture Control
 
-Assign one-, two- and three-finger double taps to handwriting actions in an active Obsidian Excalidraw drawing.
+Keep your favourite pens on the drawing canvas. Tap the floating pen button to change ink or drag it out of the way. Double-tap with one, two or three fingers to switch tools, cycle pens or undo.
 
-[Download v0.2.2](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.2.2.zip) · [Device checklist](MOBILE-TESTS.md) · [Previous version](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.2.1.zip)
+[Download v0.3.0](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.3.0.zip) · [Device checklist](MOBILE-TESTS.md) · [Roll back to v0.2.2](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.2.2.zip)
 
 **Keep one-finger panning on.** In Settings → Excalidraw, leave **Enable single-finger panning in pen mode** on and turn **Enable double-tap eraser in pen mode** off. The plugin leaves those settings under your control. Open a spare drawing with pen mode enabled. Physical iPad and Windows touchscreen behaviour still needs testing.
 
 | Input | Default behaviour |
 | --- | --- |
-| Drag one finger | Pan using Excalidraw |
+| Tap the pen button | Open the preset grid |
+| Drag the pen button | Reposition it within the drawing |
+| Drag one finger on the canvas | Pan using Excalidraw |
 | Double-tap with one finger | Switch between pen and eraser in pen mode |
-| Double-tap with two fingers | Advance through the stroke palette |
+| Double-tap with two fingers | Apply the next saved pen |
 | Double-tap with three fingers | Undo once |
 | Pinch | Zoom using Excalidraw |
 
-Tap twice with the same number of fingers. Most presets allow a brief overlap as fingers lift and land again. A single tap alone does nothing in this plugin. Existing two- and three-finger bindings are preserved on upgrade. Use **Settings → Excalidraw Gesture Control** to set each binding independently. Choose pen/eraser, undo, redo, next colour, previous colour, return to first colour or disabled. One-finger bindings only run with the pen or eraser active in pen mode. Any detected pan cancels a one-finger double tap.
+Tap twice with the same number of fingers. One-finger actions require the pen or eraser in pen mode. Moving the canvas cancels a one-finger double tap. Set each binding independently in **Settings → Excalidraw Gesture Control**. You can also choose redo, cycle colours alone, move backwards, return to the first preset or disable a binding.
+
+## Use the floating pens
+
+Select the **freehand pen** in an editable drawing. The button starts near the top left, previews the current colour, width, opacity and pressure mode, and stays available in Zen mode, fullscreen and Palm Guard. Drag it with a finger, Pencil or mouse. The plugin remembers its position relative to the canvas and keeps it within reach when the view changes. Use plugin settings to reset the position or reorder your pens.
+
+1. Tap the button, then a preset in the grid. It becomes the active pen and its controls appear. To make another pen, tap **+** to start from the current style.
+2. Give it a name. Pick a colour or enter a six-digit hex value such as `#012F7B`. Choose Extra thin, Thin, Medium, Bold or Extra bold. Set opacity from 0–100% and turn pressure sensitivity on or off.
+3. Tap **Save preset** to keep the changes. Edits apply to your next stroke immediately. If you dismiss with **×** or tap outside, the preview remains active for drawing, but the saved preset stays unchanged.
+4. Reorder presets with the arrows, or choose **Delete** and confirm. Keep at least one pen.
+
+The small badge shows three rising bars for pressure sensitivity and a flat line for constant pressure. For predictable results, use the standard freehand pen. Excalidraw can activate its own pressure curve when it detects a stylus for the first time or restores a custom brush after erasing.
+
+Try two navy pens, one thin for equations and one bold for headings. Cycling **pens** applies all the saved properties. Cycling **colours** changes just the ink. Neither operation edits existing strokes or adds an undo step.
 
 ## Install or upgrade on Windows
 
 1. Install and enable Excalidraw. This version targets Excalidraw 2.30.0 with Obsidian 1.8.7 or later.
 2. Close Obsidian. If upgrading, keep a backup of the existing plugin folder outside the vault.
 3. Extract the download and copy **main.js**, **manifest.json** and **styles.css** directly into `.obsidian/plugins/excalidraw-gesture-control/` in your vault. Create the folder for a new installation. Replace the shipped files in place for an upgrade. Leave **data.json** intact and avoid a second nested plugin folder. Use your custom configuration folder if you changed it.
-4. Reopen Obsidian and enable Excalidraw Gesture Control under Community plugins. Check the two Excalidraw switches above. Confirm the plugin version is 0.2.2.
+4. Reopen Obsidian and enable Excalidraw Gesture Control under Community plugins. Check the two Excalidraw switches above. Confirm the plugin version is 0.3.0.
 
-Upgrading from 0.2.0 or 0.2.1 updates exact preset matches automatically. Custom slider values are preserved. If you previously shortened the interval, select Fast after the update to use its new window. On a first upgrade from 0.1.0 the two existing colours become the first two palette entries and timing switches to Relaxed once. To roll back, close Obsidian and restore your backup or use the previous ZIP.
+When upgrading from v0.2.2, open a drawing to initialise the presets. Your colours keep their order and start with the active pen's width, opacity and pressure setting. Existing colour-cycling bindings become whole-pen bindings. Choose the colour-only actions in settings if you prefer the old behaviour. Timing settings stay intact. To roll back, close Obsidian and restore the backup, including its `data.json`. The previous ZIP is also available above.
 
 ## Install on iPad
 
@@ -31,13 +46,7 @@ For a vault shared through [Obsidian Sync](https://obsidian.md/help/sync/setting
 
 For an iCloud Drive vault, use a computer that can show hidden folders to copy the same three files into the iPad vault's configuration folder. Avoid using two sync services on the same vault.
 
-## Colours and timing
-
-Under **Stroke colours**, tap **Add colour** for an editable swatch. The first suggestions after black and navy are red, green and purple. Use the picker or enter a six-digit hex value such as `#E03131`. Move colours with the arrows and remove them with the bin. Keep at least two distinct colours. There is no fixed list length.
-
-Next and previous wrap around the list and follow the current native stroke colour. An unlisted colour returns to the first entry. The colour change affects subsequent strokes. Existing objects and selected elements are left alone.
-
-### Timing presets
+## Timing presets
 
 Choose **Settings → Excalidraw Gesture Control → Timing preset**. Select **Fast** for quick repeats. The window sets the deadline for starting the second tap. The plugin recognises a match on the final lift and dispatches the action after native pointer handling. It never waits for the window to expire. Fast has no cooldown, so the next pair can start immediately.
 
@@ -58,7 +67,7 @@ Try **Staggered** if your third finger lands late or **Precise** if taps trigger
 
 ## Practice and troubleshooting
 
-Enable **Practice mode** and try each double tap. A notice shows the observed counts, duration, arrival spread, gap or overlap, position offset and result. Plugin actions pause. Native canvas behaviour, including panning, stays active. Switch practice off to use the bindings again.
+Enable **Practice mode** and try each double tap. A notice shows the observed counts, duration, arrival spread, gap or overlap, position offset and result. Gesture actions pause. Native canvas behaviour, including panning, stays active. Switch practice off to use the bindings again.
 
 - **Canvas moved** means the one-finger gesture was cancelled to protect panning. Keep the finger still while tapping.
 - **Finger count mismatch** means the two taps had different counts. The plugin discards both.
@@ -69,3 +78,5 @@ Enable **Practice mode** and try each double tap. A notice shows the observed co
 ## Development
 
 Use Node 22+ and npm. Run `npm ci` and `npm run release` to run the automated tests, type-check, bundle, test the bundle against a simulated workspace and verify the ZIP. Use `npm test` or `npm run build` separately during development. Obsidian provides the runtime API. See [design](DESIGN.md) and [changes](CHANGELOG.md).
+
+Run `npm run test:panel` to exercise the bundle in a disposable browser against a simulated drawing. It uses Edge on Windows and Chrome elsewhere. Set `CHROMIUM_PATH` to point at another Chromium executable. To save layout previews, set `SCREENSHOT_DIR` to a directory outside the repository.

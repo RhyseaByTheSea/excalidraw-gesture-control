@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — 2026-12-13
+
+- Add a draggable pen button for normal, Zen, fullscreen and Palm Guard layouts. Save its position relative to the drawing.
+- Tap a pen to use and edit it, or tap **+** to make a new one. Preview ink changes immediately and save presets explicitly.
+- Store names, colours, five native widths, pressure mode and opacity. Allow several pens with the same colour.
+- Convert the old palette to ordered pen presets. Cycle complete pens or choose colour-only bindings. Preserve gesture timing and one-finger panning.
+
 ## 0.2.2 — 2026-12-13
 
 - Widen the double-tap windows and adjust all six presets. Fast accepts a gap of 0–500 ms with zero cooldown.
