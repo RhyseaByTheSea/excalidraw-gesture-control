@@ -23,7 +23,8 @@ export class Detector {
     private report: (reason: string) => void = () => {},
   ) {}
   reject(reason = "Interrupted") {
-    if (!this.invalid && this.count >= 2) this.report(reason);
+    if (!this.invalid && this.fingers.size && this.count >= 2)
+      this.report(reason);
     this.invalid = true;
     this.first = undefined;
   }

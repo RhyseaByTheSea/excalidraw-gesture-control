@@ -7,13 +7,17 @@ import { drawing } from "./integration";
 import { execute, actions } from "./actions";
 export default class Control extends Plugin {
   options = load(null);
+  private disposed = false;
   private stop?: () => void;
   private writes = Promise.resolve();
   async onload() {
     this.options = load(await this.loadData());
     this.addSettingTab(new Controls(this));
     const w = this.app.workspace;
-    this.register(() => this.stop?.());
+    this.register(() => {
+      this.disposed = true;
+      this.stop?.();
+    });
     this.registerEvent(w.on("active-leaf-change", this.bind));
     this.registerEvent(w.on("file-open", this.bind));
     w.onLayoutReady(this.bind);
@@ -33,24 +37,33 @@ export default class Control extends Plugin {
     const s = this.options,
       w = this.app.workspace,
       view = drawing(w);
-    if (!s.enabled || !view) return;
+    if (this.disposed || !s.enabled || !view) return;
     const report = diagnostics(s.debug);
-    this.stop = listen(
+    const pending = new Set<ReturnType<typeof setTimeout>>();
+    const detach = listen(
       view.containerEl,
       s,
       (n) => {
-        if (drawing(w) !== view) return;
-        const action = n === 2 ? s.two : s.three;
-        if (action === "off") return;
-        try {
-          const ok = execute(view.excalidrawAPI, action, s);
-          if (s.feedback || s.debug)
-            new Notice(ok ? actions[action] : "Gesture unavailable", 750);
-        } catch {
-          if (s.debug) new Notice("Excalidraw action failed");
-        }
+        const timer = setTimeout(() => {
+          pending.delete(timer);
+          if (drawing(w) !== view) return;
+          const action = n === 2 ? s.two : s.three;
+          if (action === "off") return;
+          try {
+            const ok = execute(view.excalidrawAPI, action, s);
+            if (s.feedback || s.debug)
+              new Notice(ok ? actions[action] : "Gesture unavailable", 750);
+          } catch {
+            if (s.debug) new Notice("Excalidraw action failed");
+          }
+        }, 0);
+        pending.add(timer);
       },
       report,
     );
+    this.stop = () => {
+      detach();
+      pending.forEach((timer) => clearTimeout(timer));
+    };
   };
 }

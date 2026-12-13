@@ -5,7 +5,7 @@
   "scripts": {
     "build": "tsc && esbuild src/main.ts --bundle --external:obsidian --format=cjs --target=es2020 --minify --outfile=main.js",
     "test": "tsx --test tests/*.test.ts",
-    "release": "npm test && npm run build && node scripts/release.mjs"
+    "release": "npm test && npm run build && node scripts/smoke.mjs && node scripts/release.mjs"
   },
   "keywords": [],
   "author": "",
@@ -13,6 +13,7 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
     "obsidian": "^1.16.0",
     "prettier": "^3.10.2",
     "tsx": "^4.23.16",
