@@ -9,6 +9,12 @@ const listeners = new Map(),
   scrollHandlers = new Set(),
   calls = [];
 const win = {
+  MutationObserver: class {
+    observe() {}
+    disconnect() {}
+  },
+  requestAnimationFrame: () => 1,
+  cancelAnimationFrame: () => {},
   addEventListener(k, f) {
     assert(!listeners.has(k), "duplicate listener " + k);
     listeners.set(k, f);
@@ -29,12 +35,18 @@ const view = () => {
     scrollY: 0,
     zoom: { value: 1 },
     currentItemStrokeColor: "#1e1e1e",
+    currentItemStrokeWidthKey: "thin",
+    currentItemOpacity: 60,
+    currentItemStrokeVariability: "variable",
   };
   return {
     getViewType: () => "excalidraw",
     containerEl: {
       ownerDocument: { ...win, defaultView: win },
       contains: (x) => x === target,
+      querySelector: () => null,
+      addEventListener() {},
+      removeEventListener() {},
     },
     excalidrawAPI: {
       getAppState: () => state,
@@ -49,7 +61,8 @@ const view = () => {
         undo: () => calls.push("undo"),
         redo: () => calls.push("redo"),
       },
-      updateScene({ appState }) {
+      updateScene({ appState, captureUpdate }) {
+        assert.equal(captureUpdate, "NEVER");
         calls.push(appState.currentItemStrokeColor);
         Object.assign(state, appState);
       },
@@ -224,7 +237,21 @@ assert.equal(calls.length, 4);
 
 plugin.options.practice = false;
 plugin.options.two = "redo";
-plugin.options.palette.push("#456789");
+assert.equal(saved.two, "nextPen");
+assert.deepEqual(
+  saved.pens.map((p) => [p.colour, p.width, p.opacity, p.pressure]),
+  [
+    ["#1e1e1e", "thin", 60, true],
+    ["#012f7b", "thin", 60, true],
+  ],
+);
+plugin.options.pens.push({
+  ...plugin.options.pens[0],
+  id: "extra",
+  name: "Third",
+  colour: "#456789",
+});
+plugin.options.position = { x: 0.1, y: 0.9 };
 plugin.options.interval = 410;
 plugin.changed();
 assert.equal(notices.size, 0);
@@ -247,6 +274,8 @@ await tick();
 assert.equal(saves, beforeReload, "migration must run only once");
 assert.equal(plugin.options.interval, 410);
 assert.equal(plugin.options.palette[2], "#456789");
+assert.equal(plugin.options.pens[2].name, "Third");
+assert.equal(plugin.options.position.y, 0.9);
 pair(7300, 2);
 await tick();
 assert.deepEqual(calls, ["undo", "eraser", "freedraw", "#012f7b", "redo"]);

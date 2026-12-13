@@ -95,7 +95,7 @@ test("upgrade all named timing profiles, leaving exact custom values in place", 
     assert.ok(needsUpgrade(saved));
     const current = load(saved);
     assert.equal(matchingPreset(current)?.name, name);
-    assert.deepEqual([current.two, current.three], ["first", "redo"]);
+    assert.deepEqual([current.two, current.three], ["firstPen", "redo"]);
     assert.ok(!needsUpgrade(snapshot(current)));
     const custom = load({ ...saved, interval: 200 });
     assert.deepEqual(

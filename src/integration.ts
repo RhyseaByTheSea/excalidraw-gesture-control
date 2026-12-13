@@ -1,12 +1,25 @@
+import type { WidthKey } from "./pens";
 import type { Workspace, View } from "obsidian";
 export interface Tool {
   type: string;
   locked?: boolean;
   customType?: string;
 }
+interface PenState {
+  currentItemStrokeColor: string;
+  currentItemStrokeWidthKey?: WidthKey | null;
+  currentItemStrokeWidth?: number | null;
+  currentItemOpacity?: number;
+  currentItemStrokeVariability?: "constant" | "variable";
+  currentStrokeOptions?: { constantPressure?: boolean } | null;
+}
 export interface Engine {
-  getAppState(): {
-    currentItemStrokeColor: string;
+  isDestroyed?: boolean;
+  onStateChange?: (keys: string[], callback: () => void) => () => void;
+  onChange?: (callback: () => void) => () => void;
+  getAppState(): PenState & {
+    zenModeEnabled?: boolean;
+    isLoading?: boolean;
     activeTool: Tool;
     penMode?: boolean;
     scrollX?: number;
@@ -18,7 +31,7 @@ export interface Engine {
   onScrollChange?: (notify: () => void) => () => void;
   history?: { undo?: () => void; redo?: () => void };
   updateScene?: (change: {
-    appState: { currentItemStrokeColor: string };
+    appState: PenState;
     captureUpdate: "NEVER";
   }) => void;
   setActiveTool?: (tool: Tool) => void;
@@ -36,7 +49,8 @@ export function trackNavigation(getEngine: () => Engine | undefined) {
   let detach: (() => void) | undefined;
   let revision = 0;
   const read = () => {
-    const next = getEngine();
+    const candidate = getEngine();
+    const next = candidate?.isDestroyed ? undefined : candidate;
     if (next !== engine) {
       detach?.();
       engine = next;

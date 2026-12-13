@@ -1,7 +1,9 @@
 import { PluginSettingTab, Setting } from "obsidian";
 import type Control from "./main";
 import { actions, type Action } from "./actions";
-import { load, ranges, hex } from "./config";
+import { load, ranges } from "./config";
+import { movePen } from "./pens";
+import { widthNames } from "./penPanel";
 import { applyPreset, matchingPreset, presets } from "./presets";
 
 const bindings = {
@@ -9,25 +11,6 @@ const bindings = {
   two: "Two-finger double tap",
   three: "Three-finger double tap",
 };
-
-// Start with useful pen colours, then offer a fresh editable value on every add.
-function suggestedColour(palette: string[]) {
-  const used = new Set(palette.map((colour) => colour.toLowerCase()));
-  for (const colour of [
-    "#e03131",
-    "#2f9e44",
-    "#9c36b5",
-    "#1971c2",
-    "#f08c00",
-  ]) {
-    if (!used.has(colour)) return colour;
-  }
-  for (let i = 0; i <= used.size; i++) {
-    const colour =
-      "#" + ((i * 0x9e3779) % 0x1000000).toString(16).padStart(6, "0");
-    if (!used.has(colour)) return colour;
-  }
-}
 
 export class Controls extends PluginSettingTab {
   constructor(private host: Control) {
@@ -52,7 +35,7 @@ export class Controls extends PluginSettingTab {
         });
       });
 
-    toggle("enabled", "Enable gestures");
+    toggle("enabled", "Enable gestures and pen presets");
     new Setting(el).setName("Double taps").setHeading();
     new Setting(el)
       .setName("Before using gestures")
@@ -82,12 +65,19 @@ export class Controls extends PluginSettingTab {
     toggle("ignorePen", "Ignore gestures while a pen is down");
     toggle("feedback", "Show action notices");
 
-    new Setting(el).setName("Stroke colours").setHeading();
-    el.createEl("p", {
-      cls: "setting-item-description",
-      text: "Pick a colour or enter #RRGGBB. Keep at least two different colours. The list wraps back to the first colour.",
-    });
-    this.renderPalette(el.createDiv({ cls: "ecg-palette" }));
+    new Setting(el).setName("Pen presets").setHeading();
+    new Setting(el)
+      .setName("Floating pen button")
+      .setDesc(
+        "Select the freehand pen in a drawing. Tap its colour button to add or edit pens, or drag it to move it.",
+      )
+      .addButton((b) =>
+        b.setButtonText("Reset position").onClick(() => {
+          delete s.position;
+          h.changed();
+        }),
+      );
+    this.renderPens(el.createDiv({ cls: "ecg-pens" }));
 
     const advanced = el.createEl("details", { cls: "ecg-advanced" });
     advanced.createEl("summary", { text: "Advanced" });
@@ -98,10 +88,17 @@ export class Controls extends PluginSettingTab {
     );
     new Setting(advanced)
       .setName("Restore defaults")
-      .setDesc("Reset gesture assignments, colours and all preferences.")
+      .setDesc(
+        "Reset gestures and timing. Keep saved pens and the button position.",
+      )
       .addButton((b) =>
         b.setButtonText("Reset").onClick(() => {
-          h.options = load(null);
+          h.options = {
+            ...load(null),
+            pens: s.pens,
+            palette: s.palette,
+            position: s.position,
+          };
           h.changed();
           this.display();
         }),
@@ -172,110 +169,48 @@ export class Controls extends PluginSettingTab {
     });
   }
 
-  private renderPalette(el: HTMLElement) {
+  private renderPens(el: HTMLElement) {
     const s = this.host.options;
     el.empty();
-    const replace = (next: string[]) => {
-      s.palette = next;
-      this.host.changed();
-      this.renderPalette(el);
-    };
-    s.palette.forEach((colour, index) => {
-      const label = "Colour " + (index + 1);
-      const row = new Setting(el).setName(label);
-      row.descEl.setAttribute("aria-live", "polite");
-      row.addColorPicker((picker) => {
-        picker.setValue(colour);
-        row.controlEl
-          .querySelector("input")
-          ?.setAttribute("aria-label", "Pick " + label.toLowerCase());
-        row.addText((text) => {
-          const input = text.inputEl;
-          input.setAttribute("aria-label", label + " hex value");
-          input.spellcheck = false;
-          input.maxLength = 7;
-          text.setValue(colour);
-          const showError = (message = "") => {
-            row.setDesc(message);
-            input.setAttribute("aria-invalid", String(Boolean(message)));
-          };
-          const edit = (value: string) => {
-            const v = value.toLowerCase();
-            if (!hex.test(v)) return showError("Use #RRGGBB.");
-            if (
-              s.palette.some((c, i) => i !== index && c.toLowerCase() === v)
-            ) {
-              showError("Colour already in use.");
-              return;
-            }
-            showError();
-            if (picker.getValue() !== v) picker.setValue(v);
-            if (s.palette[index] === v) return;
-            s.palette = s.palette.map((c, i) => (i === index ? v : c));
-            this.host.changed();
-          };
-          text.onChange(edit);
-          input.onblur = () => {
-            text.setValue(s.palette[index]);
-            showError();
-          };
-          picker.onChange((value) => {
-            edit(value);
-            text.setValue(s.palette[index]);
-            if (picker.getValue() !== s.palette[index])
-              picker.setValue(s.palette[index]);
-          });
-        });
+    if (!s.pens.length) {
+      el.createEl("p", {
+        cls: "setting-item-description",
+        text: "Open a drawing to turn your colours into presets using your current pen settings.",
       });
-      const icon = (
-        id: string,
-        name: string,
-        disabled: boolean,
-        onClick: () => void,
-      ) =>
+      return;
+    }
+    s.pens.forEach((pen, index) => {
+      const row = new Setting(el)
+        .setName(pen.name)
+        .setDesc(
+          [
+            pen.colour.toUpperCase(),
+            widthNames[pen.width],
+            pen.opacity + "%",
+            pen.pressure ? "Variable pressure" : "Constant pressure",
+          ].join(" · "),
+        );
+      const dot = row.nameEl.createSpan({ cls: "ecg-setting-dot" });
+      dot.style.backgroundColor = pen.colour;
+      row.nameEl.prepend(dot);
+      for (const direction of [-1, 1] as const) {
+        const earlier = direction === -1;
+        const name = "Move " + pen.name + (earlier ? " up" : " down");
         row.addButton((b) => {
-          b.setIcon(id).setTooltip(name).setDisabled(disabled).onClick(onClick);
+          b.setIcon(earlier ? "chevron-up" : "chevron-down")
+            .setTooltip(name)
+            .setDisabled(
+              index + direction < 0 || index + direction >= s.pens.length,
+            )
+            .onClick(() => {
+              if (movePen(s, pen.id, direction)) {
+                this.host.changed();
+                this.renderPens(el);
+              }
+            });
           b.buttonEl.setAttribute("aria-label", name);
         });
-      const move = (offset: number) => {
-        const next = [...s.palette];
-        [next[index], next[index + offset]] = [
-          next[index + offset],
-          next[index],
-        ];
-        replace(next);
-      };
-      icon(
-        "chevron-up",
-        "Move " + label.toLowerCase() + " up",
-        index === 0,
-        () => move(-1),
-      );
-      icon(
-        "chevron-down",
-        "Move " + label.toLowerCase() + " down",
-        index === s.palette.length - 1,
-        () => move(1),
-      );
-      icon(
-        "trash-2",
-        "Remove " + label.toLowerCase(),
-        s.palette.length <= 2,
-        () => {
-          if (s.palette.length > 2)
-            replace(s.palette.filter((_, i) => i !== index));
-        },
-      );
+      }
     });
-    new Setting(el).addButton((b) =>
-      b.setButtonText("Add colour").onClick(() => {
-        const colour = suggestedColour(s.palette);
-        if (!colour) return;
-        replace([...s.palette, colour]);
-        const inputs =
-          el.querySelectorAll<HTMLInputElement>('input[type="text"]');
-        inputs[inputs.length - 1]?.select();
-      }),
-    );
   }
 }

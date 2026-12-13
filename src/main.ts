@@ -1,3 +1,5 @@
+import { initPens } from "./pens";
+import { attachOverlay } from "./overlay";
 import { Plugin, Notice } from "obsidian";
 import { diagnostics } from "./debug";
 import { Controls } from "./settings";
@@ -49,6 +51,7 @@ export default class Control extends Plugin {
       view = drawing(w);
     if (this.disposed || !s.enabled || !view) return;
     const { report, clear } = diagnostics(s);
+    const removeOverlay = attachOverlay(view, s, () => this.persist());
     const navigation = trackNavigation(() => view.excalidrawAPI);
     const pending = new Set<ReturnType<typeof setTimeout>>();
     const detach = listen(
@@ -69,7 +72,15 @@ export default class Control extends Plugin {
               return;
             }
             if (s.practice) return;
-            const ok = execute(view.excalidrawAPI, n, s);
+            const api = view.excalidrawAPI;
+            if (
+              api &&
+              !api.isDestroyed &&
+              !api.getAppState().isLoading &&
+              initPens(s, api)
+            )
+              this.persist();
+            const ok = execute(api, n, s);
             if (s.feedback || s.debug)
               new Notice(ok ? actions[action] : "Gesture unavailable", 900);
           } catch {
@@ -83,6 +94,7 @@ export default class Control extends Plugin {
     );
     this.stop = () => {
       detach();
+      removeOverlay();
       navigation.stop();
       pending.forEach((timer) => clearTimeout(timer));
       clear();

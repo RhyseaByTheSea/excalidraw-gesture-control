@@ -1,9 +1,11 @@
+import { hex, readPresets, colours, type PenPreset } from "./pens";
 import { upgradePreset } from "./presets";
 import { limits } from "./gesture";
 import { actions, type Action } from "./actions";
 
+export { hex };
 export const defaults = {
-  schemaVersion: 3 as const,
+  schemaVersion: 4 as const,
   ...limits,
   enabled: true,
   ignorePen: true,
@@ -11,11 +13,14 @@ export const defaults = {
   debug: false,
   practice: false,
   one: "eraser" as Action,
-  two: "colour" as Action,
+  two: "nextPen" as Action,
   three: "undo" as Action,
   palette: ["#1e1e1e", "#012f7b"],
+  pens: [] as PenPreset[],
 };
-export type Settings = typeof defaults;
+export type Settings = typeof defaults & {
+  position?: { x: number; y: number };
+};
 export const ranges = {
   interval: ["Maximum gap between taps (ms)", 100, 1200],
   duration: ["Tap duration (ms)", 50, 500],
@@ -25,7 +30,6 @@ export const ranges = {
   overlap: ["Multi-finger overlap (ms)", 0, 100],
   cooldown: ["Cooldown (ms)", 0, 1500],
 } as const;
-export const hex = /^#[a-f0-9]{6}$/i;
 
 // v1 saved both colours and all five timing fields on every settings edit.
 export function isLegacy(data: unknown): boolean {
@@ -44,7 +48,7 @@ export function needsUpgrade(data: unknown) {
     (!!data &&
       typeof data === "object" &&
       "schemaVersion" in data &&
-      data.schemaVersion === 2)
+      (data.schemaVersion === 2 || data.schemaVersion === 3))
   );
 }
 
@@ -66,14 +70,32 @@ export function load(data: unknown): Settings {
     string,
     unknown
   >;
-  const s = {
+  const s: Settings = {
     ...defaults,
+    pens: readPresets(values.pens),
     palette: readPalette(
       Array.isArray(values.palette)
         ? values.palette
         : [values.primary, values.secondary],
     ),
   };
+  if (s.pens.length) s.palette = colours(s);
+  const point = values.position;
+  if (
+    point &&
+    typeof point === "object" &&
+    "x" in point &&
+    "y" in point &&
+    typeof point.x === "number" &&
+    Number.isFinite(point.x) &&
+    typeof point.y === "number" &&
+    Number.isFinite(point.y)
+  ) {
+    s.position = {
+      x: Math.min(1, Math.max(0, point.x)),
+      y: Math.min(1, Math.max(0, point.y)),
+    };
+  }
   for (const k of [
     "enabled",
     "ignorePen",
@@ -92,6 +114,13 @@ export function load(data: unknown): Settings {
     )
       s[k] = value as Action;
   }
+  if (needsUpgrade(data)) {
+    for (const key of ["one", "two", "three"] as const) {
+      if (s[key] === "colour") s[key] = "nextPen";
+      else if (s[key] === "previous") s[key] = "previousPen";
+      else if (s[key] === "first") s[key] = "firstPen";
+    }
+  }
   // Apply the relaxed preset exactly once when upgrading an existing v1 vault.
   if (!isLegacy(data)) {
     for (const k of Object.keys(ranges) as (keyof typeof ranges)[]) {
@@ -107,10 +136,13 @@ export function load(data: unknown): Settings {
 
 // Keep the first two colours readable by v1 if the user rolls back.
 export function snapshot(s: Settings) {
+  const palette = colours(s);
   return {
     ...s,
-    palette: [...s.palette],
-    primary: s.palette[0],
-    secondary: s.palette[1],
+    ...(s.position ? { position: { ...s.position } } : {}),
+    pens: s.pens.map((p) => ({ ...p })),
+    palette,
+    primary: palette[0],
+    secondary: palette[1] ?? palette[0],
   };
 }

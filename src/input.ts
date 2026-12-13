@@ -32,6 +32,10 @@ export function listen(
       down = e.type === "pointerdown",
       move = e.type === "pointermove",
       cancel = e.type === "pointercancel";
+    // Even a mouse or Pencil press on a pen control interrupts a pending tap.
+    // Touch contacts still take the mixed-origin rejection path through lift.
+    if (down && (e.target as Element | null)?.closest?.(".ecg-overlay"))
+      detector.reject("Pen controls");
     if (e.pointerType === "pen") {
       if (down) {
         pens.add(id);

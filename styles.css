@@ -1,48 +1,404 @@
-.ecg-palette .setting-item-control {
-  flex-wrap: wrap;
-  gap: var(--size-4-2);
-}
-
-.ecg-palette input[type="text"] {
-  width: 10ch;
-  min-width: 10ch;
-  box-sizing: content-box;
-  font-family: var(--font-monospace);
-}
-
-.ecg-palette input[aria-invalid="true"] {
-  border-color: var(--text-error);
-}
-
-.ecg-palette .setting-item-description {
-  color: var(--text-error);
-}
-
-.ecg-palette button[aria-label] {
-  min-width: 36px;
-  min-height: 36px;
-  padding-inline: var(--size-4-2);
-}
-
 .ecg-advanced > summary {
   padding-block: var(--size-4-4);
   color: var(--text-normal);
   font-weight: var(--font-semibold);
   cursor: pointer;
 }
-
-.is-mobile .ecg-palette .setting-item {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--size-4-2);
+.ecg-pens .ecg-setting-dot {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  margin-inline-end: 0.5em;
+  border: 1px solid var(--background-modifier-border);
+  vertical-align: -0.12em;
 }
-
-.is-mobile .ecg-palette .setting-item-control {
-  justify-content: flex-start;
-  width: 100%;
-}
-
-.is-mobile .ecg-palette button[aria-label] {
+.ecg-pens button[aria-label] {
   min-width: 44px;
   min-height: 44px;
+}
+
+/* Independent of the native controls hidden by Zen mode and Palm Guard. */
+.ecg-overlay {
+  --ecg-paper: var(--background-primary, #fff);
+  --ecg-text: var(--text-normal, #202134);
+  --ecg-muted: var(--text-muted, #646780);
+  --ecg-line: var(--background-modifier-border, #dedfe9);
+  --ecg-soft: var(--background-secondary, #f3f4f9);
+  --ecg-accent: var(--interactive-accent, #5e51cb);
+  --ecg-tint: color-mix(in srgb, var(--ecg-accent) 11%, var(--ecg-paper));
+  --ecg-error: var(--text-error, #bf323d);
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--layer-modal, 50) - 1);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  box-sizing: border-box;
+  pointer-events: none;
+  font: 14px/1.4 var(--font-interface, system-ui, sans-serif);
+  color: var(--ecg-text);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ecg-overlay *,
+.ecg-overlay *::after {
+  box-sizing: border-box;
+}
+.ecg-overlay[hidden],
+.ecg-overlay [hidden] {
+  display: none !important;
+}
+.ecg-overlay svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.ecg-overlay button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s;
+}
+.ecg-overlay button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ecg-overlay :is(button, input):focus-visible {
+  outline: 2px solid var(--ecg-accent);
+  outline-offset: 1px;
+}
+.ecg-overlay .ecg-trigger,
+.ecg-overlay .ecg-panel {
+  position: absolute;
+  pointer-events: auto;
+  background: var(--ecg-paper);
+  border: 1px solid var(--ecg-line);
+  box-shadow:
+    0 2px 6px #15153114,
+    0 10px 32px #15153120;
+}
+.ecg-overlay .ecg-trigger {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  box-shadow:
+    0 1px 3px #10112730,
+    0 4px 14px #10112724,
+    0 0 0 1px #ffffff75;
+}
+.ecg-overlay .ecg-trigger:active {
+  cursor: grabbing;
+}
+.ecg-overlay .ecg-trigger[aria-expanded="true"] {
+  border-color: var(--ecg-accent);
+}
+.ecg-overlay .ecg-mark {
+  display: block;
+  position: relative;
+}
+.ecg-overlay .ecg-swatch {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #13142b26;
+}
+.ecg-overlay .ecg-swatch svg,
+.ecg-overlay .ecg-sample svg {
+  width: 100%;
+  height: 100%;
+}
+.ecg-overlay .ecg-pressure-badge {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  background: var(--ecg-paper);
+  color: var(--ecg-muted);
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  right: -4px;
+  bottom: -2px;
+  box-shadow: 0 1px 3px #10112728;
+}
+.ecg-overlay .ecg-trigger .ecg-pressure-badge {
+  right: 3px;
+  bottom: 3px;
+}
+.ecg-overlay .ecg-pressure-badge[data-on="true"] {
+  color: var(--ecg-accent);
+}
+.ecg-overlay .ecg-pressure-badge svg {
+  width: 12px;
+  height: 12px;
+}
+.ecg-overlay .ecg-panel {
+  width: 340px;
+  border-radius: 20px;
+  padding: 12px 16px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  container-type: inline-size;
+}
+.ecg-overlay
+  :is(
+    .ecg-header,
+    .ecg-row,
+    .ecg-pressure,
+    .ecg-name-row,
+    .ecg-colour-tools,
+    .ecg-footer
+  ) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ecg-overlay .ecg-header {
+  margin: -4px -6px 8px 0;
+}
+.ecg-overlay .ecg-heading {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.ecg-overlay .ecg-icon {
+  color: var(--ecg-muted);
+}
+.ecg-overlay .ecg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(45px, 1fr));
+  gap: 5px;
+  max-height: 166px;
+  padding: 2px;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.ecg-overlay .ecg-tile {
+  flex-direction: column;
+  min-width: 0;
+  gap: 6px;
+  padding: 8px 2px 6px;
+  border-radius: 12px;
+}
+.ecg-overlay .ecg-tile-name {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.ecg-overlay .ecg-add-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1.5px dashed currentColor;
+  border-radius: 50%;
+}
+.ecg-overlay .ecg-add {
+  color: var(--ecg-muted);
+}
+.ecg-overlay .ecg-editor,
+.ecg-overlay .ecg-footer {
+  border-top: 1px solid var(--ecg-line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.ecg-overlay .ecg-panel input:is([type="text"], [type="color"]) {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 44px;
+  padding: 0 10px;
+  margin: 0;
+  background: var(--ecg-paper);
+  color: var(--ecg-text);
+  border: 1px solid var(--ecg-line);
+  border-radius: 10px;
+  box-shadow: none;
+  font: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ecg-overlay .ecg-name {
+  min-width: 0;
+  flex: 1;
+  font-weight: 550;
+}
+.ecg-overlay .ecg-name-row .ecg-icon {
+  background: var(--ecg-soft);
+}
+.ecg-overlay .ecg-sample {
+  margin: 10px 0;
+  height: 50px;
+  border-radius: 10px;
+  background:
+    radial-gradient(#2424541a 1px, transparent 1px) center / 12px 12px,
+    #f8f9fc;
+}
+.ecg-overlay .ecg-dark-paper {
+  background:
+    radial-gradient(#ffffff26 1px, transparent 1px) center / 12px 12px,
+    #242638;
+}
+.ecg-overlay .ecg-label {
+  font-weight: 500;
+}
+.ecg-overlay .ecg-value {
+  color: var(--ecg-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ecg-overlay .ecg-row {
+  min-height: 26px;
+  margin-top: 10px;
+}
+.ecg-overlay .ecg-panel input.ecg-picker {
+  width: 44px;
+  min-width: 44px;
+  padding: 5px;
+  cursor: pointer;
+}
+.ecg-overlay .ecg-picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.ecg-overlay .ecg-picker::-webkit-color-swatch {
+  border: 1px solid #1b1c3320;
+  border-radius: 6px;
+}
+.ecg-overlay .ecg-panel input.ecg-hex {
+  width: 100px;
+  text-align: center;
+  font: 14px var(--font-monospace, monospace);
+}
+.ecg-overlay .ecg-panel input[aria-invalid="true"] {
+  border-color: var(--ecg-error);
+}
+.ecg-overlay .ecg-widths {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-top: 5px;
+}
+.ecg-overlay .ecg-width {
+  background: var(--ecg-soft);
+}
+.ecg-overlay .ecg-width svg {
+  width: 38px;
+  height: 24px;
+}
+.ecg-overlay :is(.ecg-width, .ecg-tile)[aria-pressed="true"] {
+  background: var(--ecg-tint);
+  border-color: var(--ecg-accent);
+}
+.ecg-overlay .ecg-panel input.ecg-opacity {
+  appearance: auto;
+  -webkit-appearance: auto;
+  display: block;
+  width: 100%;
+  margin: 0;
+  height: 44px;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  cursor: pointer;
+  accent-color: var(--ecg-accent);
+}
+.ecg-overlay .ecg-pressure {
+  width: 100%;
+  text-align: left;
+}
+.ecg-overlay .ecg-switch {
+  width: 44px;
+  height: 26px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--ecg-muted);
+  padding: 3px;
+}
+.ecg-overlay .ecg-switch::after {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px #0002;
+}
+.ecg-overlay .ecg-pressure[aria-checked="true"] .ecg-switch {
+  background: var(--ecg-accent);
+}
+.ecg-overlay .ecg-pressure[aria-checked="true"] .ecg-switch::after {
+  transform: translateX(18px);
+}
+.ecg-overlay .ecg-remove {
+  color: var(--ecg-error);
+  padding: 0 6px;
+}
+.ecg-overlay .ecg-save {
+  background: var(--ecg-accent);
+  color: var(--text-on-accent, #fff);
+  padding: 0 18px;
+  font-weight: 600;
+}
+.ecg-overlay .ecg-save:disabled {
+  opacity: 0.72;
+}
+@media (hover: hover) {
+  .ecg-overlay
+    :is(.ecg-icon, .ecg-width, .ecg-tile):not(:disabled):not(
+      [aria-pressed="true"]
+    ):hover {
+    background: var(--ecg-line);
+  }
+  .ecg-overlay .ecg-save:enabled:hover {
+    filter: brightness(1.09);
+  }
+  .ecg-overlay .ecg-remove:enabled:hover {
+    background: color-mix(in srgb, var(--ecg-error) 10%, transparent);
+  }
+}
+@media (pointer: coarse) {
+  .ecg-overlay .ecg-panel input:is(.ecg-hex, .ecg-name) {
+    font-size: 16px;
+  }
+}
+@container (max-width: 245px) {
+  .ecg-overlay .ecg-widths {
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  }
+  .ecg-overlay :is(.ecg-footer, .ecg-row, .ecg-name-row) {
+    flex-wrap: wrap;
+  }
+  .ecg-overlay .ecg-name {
+    flex-basis: 100%;
+  }
 }
