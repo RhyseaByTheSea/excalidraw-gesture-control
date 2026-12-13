@@ -25,11 +25,13 @@ test("upgrade v1 once, retaining bindings, palette and toggles", () => {
   const s = load(legacy);
   assert.deepEqual(s, { ...defaults, feedback: true });
   assert.deepEqual(limits, {
-    interval: 500,
-    duration: 300,
-    movement: 18,
-    spread: 150,
-    cooldown: 120,
+    interval: 650,
+    duration: 360,
+    movement: 22,
+    spread: 220,
+    cooldown: 40,
+    overlap: 40,
+    distance: 88,
   });
   assert.equal(s.one, "eraser");
   assert.equal(s.two, "colour");
@@ -76,7 +78,7 @@ test("bad settings recover to usable independent defaults", () => {
   assert.equal(s.palette[0], "#aabbcc");
   assert.notEqual(s.palette[0], s.palette[1]);
   assert.deepEqual([s.one, s.two, s.three], ["eraser", "colour", "undo"]);
-  assert.deepEqual([s.interval, s.movement, s.spread], [500, 2, 250]);
+  assert.deepEqual([s.interval, s.movement, s.spread], [650, 2, 400]);
   assert.deepEqual(load({ palette: [] }), defaults);
   assert.deepEqual(
     load({ primary: "#1E1E1E", secondary: "#1e1e1e" }).palette,

@@ -129,7 +129,7 @@ let plugin = new module.exports.default();
 await plugin.onload();
 await tick();
 assert.equal(saves, 1);
-assert.equal(saved.interval, 500);
+assert.equal(saved.interval, 650);
 assert.deepEqual(saved.palette, ["#1e1e1e", "#012f7b"]);
 assert.equal(saved.one, "eraser");
 
@@ -259,4 +259,31 @@ assert.equal(listeners.size, 0);
 plugin.unload();
 console.log(
   "Bundle smoke passed: upgrade, routing, practice, restart, view switches and teardown",
+);
+
+// Start with a saved 0.2.1 Fast profile and dispatch two immediate pairs.
+// All four taps finish before the next event-loop turn. No interval timer.
+workspace.activeLeaf.view = view();
+saved = {
+  schemaVersion: 2,
+  interval: 300,
+  duration: 200,
+  spread: 100,
+  movement: 14,
+  cooldown: 70,
+  two: "undo",
+};
+plugin = new module.exports.default();
+await plugin.onload();
+await tick();
+assert.equal(saved.interval, 500);
+assert.equal(saved.cooldown, 0);
+assert.equal(saved.overlap, 50);
+const initialCount = calls.length;
+for (const t of [0, 60, 120, 180]) tap(t, 2);
+await tick();
+assert.deepEqual(calls.slice(initialCount), ["undo", "undo"]);
+plugin.unload();
+console.log(
+  "Fast bundle passed: zero cooldown and two consecutive double taps",
 );

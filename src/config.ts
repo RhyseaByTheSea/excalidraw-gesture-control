@@ -1,8 +1,9 @@
+import { upgradePreset } from "./presets";
 import { limits } from "./gesture";
 import { actions, type Action } from "./actions";
 
 export const defaults = {
-  schemaVersion: 2 as const,
+  schemaVersion: 3 as const,
   ...limits,
   enabled: true,
   ignorePen: true,
@@ -16,10 +17,12 @@ export const defaults = {
 };
 export type Settings = typeof defaults;
 export const ranges = {
-  interval: ["Double-tap interval (ms)", 100, 900],
+  interval: ["Maximum gap between taps (ms)", 100, 1200],
   duration: ["Tap duration (ms)", 50, 500],
   movement: ["Finger movement (CSS px)", 2, 40],
-  spread: ["Finger arrival spread (ms)", 10, 250],
+  spread: ["Finger arrival spread (ms)", 10, 400],
+  distance: ["Distance between taps (CSS px)", 10, 200],
+  overlap: ["Multi-finger overlap (ms)", 0, 100],
   cooldown: ["Cooldown (ms)", 0, 1500],
 } as const;
 export const hex = /^#[a-f0-9]{6}$/i;
@@ -32,6 +35,16 @@ export function isLegacy(data: unknown): boolean {
     !("schemaVersion" in data) &&
     !("palette" in data) &&
     ("primary" in data || "secondary" in data)
+  );
+}
+
+export function needsUpgrade(data: unknown) {
+  return (
+    isLegacy(data) ||
+    (!!data &&
+      typeof data === "object" &&
+      "schemaVersion" in data &&
+      data.schemaVersion === 2)
   );
 }
 
@@ -88,6 +101,7 @@ export function load(data: unknown): Settings {
       s[k] = Math.max(min, Math.min(max, Math.round(value)));
     }
   }
+  if (values.schemaVersion === 2) upgradePreset(s);
   return s;
 }
 

@@ -115,7 +115,7 @@ export class Controls extends PluginSettingTab {
       for (const preset of presets)
         menu.addOption(
           preset.name,
-          preset.name + " · " + preset.values.interval + " ms",
+          preset.name + " · 0–" + preset.values.interval + " ms",
         );
       menu.addOption("custom", "Custom");
       const custom = menu.selectEl.options[menu.selectEl.options.length - 1];
@@ -127,7 +127,10 @@ export class Controls extends PluginSettingTab {
           selected?.description ??
           "Your manual settings. Choose a preset to replace them.";
         presetRow.setDesc(
-          selected ? hint : hint + " Gap up to " + s.interval + " ms.",
+          hint +
+            " Accepted gap 0–" +
+            s.interval +
+            " ms. No waiting for the window to close.",
         );
       };
 
@@ -135,7 +138,7 @@ export class Controls extends PluginSettingTab {
       new Setting(el)
         .setName("Timing and movement")
         .setDesc(
-          "Adjust any slider to customise the preset. The interval runs from the last finger lifting to the next tap starting.",
+          "The gap runs from the last lift to the next touchdown. Overlap allows a new multi-finger tap to start just before the previous fingers finish lifting. Distance measures how far apart you can land the two taps.",
         );
       for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) {
         const [name, min, max] = ranges[key];

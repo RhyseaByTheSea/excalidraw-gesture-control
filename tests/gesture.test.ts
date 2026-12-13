@@ -25,10 +25,10 @@ for (const n of [1, 2, 3]) {
   test(n + "-finger pairs can repeat at the cooldown boundary", () => {
     const d = new Detector(limits);
     assert.deepEqual(
-      [0, 100, 270, 360].map((t) => tap(d, t, n)),
+      [0, 100, 150 + limits.cooldown, 360].map((t) => tap(d, t, n)),
       [undefined, n, undefined, n],
     );
-    assert.equal(tap(d, 529, n), undefined);
+    assert.equal(tap(d, 410 + limits.cooldown - 1, n), undefined);
     assert.equal(tap(d, 660, n), undefined);
   });
   test(n + "-finger taps can follow one another very quickly", () => {
@@ -47,11 +47,21 @@ test("a third tap cannot repeat a matched action even without cooldown", () => {
 test("the relaxed limits are inclusive and the gap starts at the last lift", () => {
   const d = new Detector(limits);
   assert.equal(
-    tap(d, 0, 3, { duration: 300, spread: 150, travel: 18, spacing: 0 }),
+    tap(d, 0, 3, {
+      duration: limits.duration,
+      spread: limits.spread,
+      travel: limits.movement,
+      spacing: 0,
+    }),
     undefined,
   );
   assert.equal(
-    tap(d, 800, 3, { duration: 300, spread: 150, travel: 18, spacing: 0 }),
+    tap(d, limits.duration + limits.interval, 3, {
+      duration: limits.duration,
+      spread: limits.spread,
+      travel: limits.movement,
+      spacing: 0,
+    }),
     3,
   );
 });
@@ -92,10 +102,10 @@ test("a four-finger contact invalidates pending taps, then the next pair works",
   );
 });
 for (const [name, options] of Object.entries({
-  hold: { duration: 301 },
-  staggered: { duration: 200, spread: 151 },
-  pinch: { travel: 19 },
-  distant: { offset: 90 },
+  hold: { duration: limits.duration + 1 },
+  staggered: { duration: limits.duration, spread: limits.spread + 1 },
+  pinch: { travel: limits.movement + 1 },
+  distant: { offset: limits.distance + 1 },
 }))
   test("reject " + name, () => {
     const d = new Detector(limits);
@@ -105,7 +115,7 @@ for (const [name, options] of Object.entries({
 test("long gaps start the next pair", () => {
   const d = new Detector(limits);
   assert.deepEqual(
-    [0, 551, 670].map((t) => tap(d, t, 2)),
+    [0, limits.interval + 51, limits.interval + 170].map((t) => tap(d, t, 2)),
     [undefined, undefined, 2],
   );
 });
@@ -307,4 +317,10 @@ test("one finger can drift slightly without scrolling in the canvas", () => {
   const d = new Detector(limits, undefined, () => "still");
   tap(d, 0, 1, { travel: 4 });
   assert.equal(tap(d, 150, 1, { travel: 3 }), 1);
+});
+
+test("negative gaps without actual overlapping contacts are rejected", () => {
+  const d = new Detector(limits);
+  tap(d, 0, 2);
+  assert.equal(tap(d, 48, 2), undefined);
 });

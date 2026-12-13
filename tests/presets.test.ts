@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { load, ranges, snapshot } from "../src/config";
+import { load, ranges, snapshot, needsUpgrade } from "../src/config";
 import { Detector, type Limits } from "../src/gesture";
 import { applyPreset, matchingPreset, presets } from "../src/presets";
 
@@ -72,3 +72,43 @@ for (const { name, values } of presets) {
     },
   );
 }
+
+test("upgrade all named timing profiles, leaving exact custom values in place", () => {
+  for (const [name, interval, duration, spread, movement, cooldown] of [
+    ["Fast", 300, 200, 100, 14, 70],
+    ["Precise", 350, 220, 100, 8, 250],
+    ["Balanced", 400, 250, 120, 15, 110],
+    ["Relaxed", 500, 300, 150, 18, 120],
+    ["Staggered", 550, 360, 220, 18, 140],
+    ["Extra relaxed", 700, 420, 200, 22, 180],
+  ] as const) {
+    const saved = {
+      schemaVersion: 2,
+      interval,
+      duration,
+      spread,
+      movement,
+      cooldown,
+      two: "first",
+      three: "redo",
+    };
+    assert.ok(needsUpgrade(saved));
+    const current = load(saved);
+    assert.equal(matchingPreset(current)?.name, name);
+    assert.deepEqual([current.two, current.three], ["first", "redo"]);
+    assert.ok(!needsUpgrade(snapshot(current)));
+    const custom = load({ ...saved, interval: 200 });
+    assert.deepEqual(
+      [
+        custom.interval,
+        custom.duration,
+        custom.spread,
+        custom.movement,
+        custom.cooldown,
+      ],
+      [200, duration, spread, movement, cooldown],
+    );
+    assert.equal(matchingPreset(custom), undefined);
+    assert.deepEqual(load(snapshot(custom)), custom);
+  }
+});

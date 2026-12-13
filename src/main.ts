@@ -1,7 +1,7 @@
 import { Plugin, Notice } from "obsidian";
 import { diagnostics } from "./debug";
 import { Controls } from "./settings";
-import { isLegacy, load, snapshot } from "./config";
+import { needsUpgrade, load, snapshot } from "./config";
 import { listen } from "./input";
 import { drawing, trackNavigation } from "./integration";
 import { actions, bindings, execute } from "./actions";
@@ -15,7 +15,7 @@ export default class Control extends Plugin {
   async onload() {
     const saved = await this.loadData();
     this.options = load(saved);
-    if (isLegacy(saved)) this.persist();
+    if (needsUpgrade(saved)) this.persist();
     this.addSettingTab(new Controls(this));
     const w = this.app.workspace;
     this.register(() => {

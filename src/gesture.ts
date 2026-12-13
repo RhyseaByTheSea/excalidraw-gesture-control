@@ -1,9 +1,11 @@
 export const limits = {
-  interval: 500,
-  duration: 300,
-  movement: 18,
-  spread: 150,
-  cooldown: 120,
+  interval: 650,
+  duration: 360,
+  movement: 22,
+  spread: 220,
+  cooldown: 40,
+  distance: 88,
+  overlap: 40,
 };
 export type Limits = typeof limits;
 export type FingerCount = 1 | 2 | 3;
@@ -22,23 +24,55 @@ function summary(status: string, tap: Tap, prev?: Tap) {
   const count = samples.map((t) => t.count).join(" + ");
   const duration = samples.map((t) => Math.round(t.duration)).join("/");
   const spread = samples.map((t) => Math.round(t.spread)).join("/");
-  const gap = prev
-    ? " · gap " + Math.round(tap.end - tap.duration - prev.end) + " ms"
+  const gap = prev ? tap.end - tap.duration - prev.end : 0;
+  const timing = prev
+    ? " · " +
+      (gap < 0 ? "overlap " : "gap ") +
+      Math.round(Math.abs(gap)) +
+      " ms · offset " +
+      Math.round(distance(prev, tap)) +
+      " px"
     : "";
   const unit = count === "1" ? "finger" : "fingers";
-  return `${status} · ${count} ${unit} · tap ${duration} ms · spread ${spread} ms${gap}`;
+  return `${status} · ${count} ${unit} · tap ${duration} ms · spread ${spread} ms${timing}`;
+}
+
+class ContactGroup {
+  readonly fingers = new Map<number, Point>();
+  private sum = { x: 0, y: 0 };
+  private spread = 0;
+  peak = 0;
+  constructor(
+    readonly start: number,
+    private viewport?: string,
+  ) {}
+  add(id: number, point: Point, time: number) {
+    this.fingers.set(id, point);
+    this.peak = Math.max(this.peak, this.fingers.size);
+    this.sum.x += point.x;
+    this.sum.y += point.y;
+    this.spread = time - this.start;
+  }
+  finish(end: number): Tap {
+    return {
+      x: this.sum.x / this.peak,
+      y: this.sum.y / this.peak,
+      count: this.peak,
+      end,
+      duration: end - this.start,
+      spread: this.spread,
+      viewport: this.viewport,
+    };
+  }
 }
 
 export class Detector {
-  private fingers = new Map<number, Point>();
+  private current?: ContactGroup;
+  // Only fingers still lifting from the first tap. Never treat them as part of tap two.
+  private trailing?: ContactGroup;
   private first?: Tap;
-  private start = 0;
-  private spread = 0;
-  private peak = 0;
-  private sum = { x: 0, y: 0 };
   private rejection?: string;
   private ready = -Infinity;
-  private viewport?: string;
   constructor(
     private config: Limits,
     private report?: (message: string) => void,
@@ -46,7 +80,7 @@ export class Detector {
   ) {}
 
   get active() {
-    return this.fingers.size > 0;
+    return !!this.current;
   }
 
   reject(reason: string) {
@@ -55,51 +89,74 @@ export class Detector {
   }
 
   down(id: number, p: Point, t: number) {
-    if (!this.active) {
+    if (!this.current) {
       this.rejection = t < this.ready ? "Cooldown" : undefined;
-      this.peak = 0;
-      this.sum = { x: 0, y: 0 };
-      this.start = t;
-      this.viewport = this.readViewport?.();
+      if (this.first && t < this.first.end) this.rejection = "Invalid timing";
+      this.current = new ContactGroup(t, this.readViewport?.());
     }
-    // A new contact after a partial lift would combine rolling taps into one.
-    if (this.peak !== this.fingers.size) this.reject("Rolling contact");
-    if (this.fingers.has(id)) this.reject("Duplicate contact");
-    this.fingers.set(id, p);
-    this.peak = Math.max(this.peak, this.fingers.size);
-    this.spread = t - this.start;
-    if (this.peak > 3) this.reject("Too many fingers");
-    if (this.spread > this.config.spread)
+    if (this.current.fingers.has(id) || this.trailing?.fingers.has(id)) {
+      this.reject("Duplicate contact");
+      return;
+    }
+    if (this.current.peak > this.current.fingers.size) {
+      // A finger lifted and touched down again before the others had finished
+      // lifting. Allow one brief handoff, then require two full matching groups.
+      if (
+        !this.rejection &&
+        !this.trailing &&
+        this.config.overlap > 0 &&
+        (!this.first ||
+          this.current.start - this.first.end > this.config.interval)
+      ) {
+        this.first = undefined;
+        this.trailing = this.current;
+        this.current = new ContactGroup(t, this.readViewport?.());
+      } else this.reject("Rolling contact");
+    }
+    const group = this.current;
+    group.add(id, p, t);
+    if (
+      group.peak > 3 ||
+      (this.trailing &&
+        group.fingers.size + this.trailing.fingers.size > this.trailing.peak)
+    )
+      this.reject("Too many fingers");
+    if (t - group.start > this.config.spread)
       this.reject("Fingers arrived too late");
-    this.sum.x += p.x;
-    this.sum.y += p.y;
   }
 
   move(id: number, p: Point) {
-    const origin = this.fingers.get(id);
+    const origin =
+      this.current?.fingers.get(id) ?? this.trailing?.fingers.get(id);
     if (origin && distance(origin, p) > this.config.movement)
       this.reject("Movement exceeded");
   }
 
   up(id: number, p: Point, t: number): FingerCount | undefined {
-    if (!this.fingers.has(id)) return;
+    const current = this.current;
+    if (!current) return;
     this.move(id, p);
-    this.fingers.delete(id);
-    if (this.active) return;
-
-    const n = this.peak;
-    const tap: Tap = {
-      x: this.sum.x / n,
-      y: this.sum.y / n,
-      count: n,
-      end: t,
-      duration: t - this.start,
-      spread: this.spread,
-      viewport: this.viewport,
-    };
+    if (this.trailing?.fingers.delete(id)) {
+      if (this.trailing.fingers.size) return;
+      this.first = this.trailing.finish(t);
+      this.trailing = undefined;
+      if (t - current.start > this.config.overlap)
+        this.reject("Overlap too long");
+      if (this.first.duration > this.config.duration)
+        this.reject("Tap too long");
+      if (t < current.start || this.first.duration < this.first.spread)
+        this.reject("Invalid timing");
+    } else {
+      if (!current.fingers.delete(id)) return;
+      if (this.trailing) this.reject("Rolling contact");
+    }
+    if (this.trailing || current.fingers.size) return;
+    this.current = undefined;
+    const tap = current.finish(t);
+    const n = tap.count;
     const prev = this.first;
     this.first = undefined;
-    const gap = prev ? this.start - prev.end : 0;
+    const gap = prev ? current.start - prev.end : 0;
     let reason = this.rejection;
     // One-finger panning takes priority even below the movement limit.
     if (
@@ -112,7 +169,7 @@ export class Detector {
     )
       reason ??= "Canvas moved";
     if (tap.duration > this.config.duration) reason ??= "Tap too long";
-    if (tap.duration < tap.spread || tap.spread < 0 || gap < 0)
+    if (tap.duration < tap.spread || tap.spread < 0)
       reason ??= "Invalid timing";
     if (reason || (n !== 1 && n !== 2 && n !== 3)) {
       this.report?.(summary(reason ?? "Invalid count", tap, prev));
@@ -125,12 +182,11 @@ export class Detector {
       );
       return;
     }
-    // Consume both groups on mismatch. Never fall back to a smaller binding.
     if (prev.count !== n) {
       this.report?.(summary("Finger count mismatch", tap, prev));
       return;
     }
-    if (distance(prev, tap) > Math.max(42, this.config.movement * 2)) {
+    if (distance(prev, tap) > this.config.distance) {
       this.report?.(summary("Taps too far apart", tap, prev));
       return;
     }

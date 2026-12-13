@@ -9,35 +9,42 @@ interface Preset {
 export const presets: readonly Preset[] = [
   {
     name: "Fast",
-    description: "For quick taps and rapid repeats.",
+    description:
+      "No cooldown. Start another pair immediately after the second lift.",
     values: {
-      interval: 300,
-      duration: 200,
-      spread: 100,
-      movement: 14,
-      cooldown: 70,
+      interval: 500,
+      duration: 320,
+      spread: 200,
+      movement: 20,
+      cooldown: 0,
+      distance: 90,
+      overlap: 50,
     },
   },
   {
     name: "Precise",
     description: "Limits finger drift and waits longer after a match.",
     values: {
-      interval: 350,
-      duration: 220,
-      spread: 100,
-      movement: 8,
-      cooldown: 250,
+      interval: 420,
+      duration: 260,
+      spread: 140,
+      movement: 12,
+      cooldown: 120,
+      distance: 55,
+      overlap: 0,
     },
   },
   {
     name: "Balanced",
     description: "For everyday tapping with moderate movement.",
     values: {
-      interval: 400,
-      duration: 250,
-      spread: 120,
-      movement: 15,
-      cooldown: 110,
+      interval: 550,
+      duration: 320,
+      spread: 180,
+      movement: 18,
+      cooldown: 60,
+      distance: 76,
+      overlap: 25,
     },
   },
   {
@@ -48,24 +55,28 @@ export const presets: readonly Preset[] = [
   {
     name: "Staggered",
     description:
-      "For two or three fingers that land at slightly different times. All fingers must still overlap.",
+      "For two or three fingers that land at slightly different times. Each tap still needs the full finger count.",
     values: {
-      interval: 550,
-      duration: 360,
-      spread: 220,
-      movement: 18,
-      cooldown: 140,
+      interval: 720,
+      duration: 440,
+      spread: 320,
+      movement: 22,
+      cooldown: 50,
+      distance: 100,
+      overlap: 65,
     },
   },
   {
     name: "Extra relaxed",
     description: "For slower taps and longer pauses between them.",
     values: {
-      interval: 700,
-      duration: 420,
-      spread: 200,
-      movement: 22,
-      cooldown: 180,
+      interval: 900,
+      duration: 480,
+      spread: 300,
+      movement: 26,
+      cooldown: 60,
+      distance: 120,
+      overlap: 80,
     },
   },
 ];
@@ -83,4 +94,29 @@ export function applyPreset(settings: Limits, name: string) {
   if (!selected) return false;
   Object.assign(settings, selected.values);
   return true;
+}
+
+// Recognise saved 0.2.x presets by all five old values. Leave customised
+// timing untouched even when it differs from a preset by only one slider.
+const oldProfiles: Record<string, number[]> = {
+  Fast: [300, 200, 100, 14, 70],
+  Precise: [350, 220, 100, 8, 250],
+  Balanced: [400, 250, 120, 15, 110],
+  Relaxed: [500, 300, 150, 18, 120],
+  Staggered: [550, 360, 220, 18, 140],
+  "Extra relaxed": [700, 420, 200, 22, 180],
+};
+export function upgradePreset(settings: Limits) {
+  const old = [
+    settings.interval,
+    settings.duration,
+    settings.spread,
+    settings.movement,
+    settings.cooldown,
+  ];
+  for (const [name, values] of Object.entries(oldProfiles)) {
+    if (values.every((value, index) => value === old[index]))
+      return applyPreset(settings, name);
+  }
+  return false;
 }
