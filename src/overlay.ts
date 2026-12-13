@@ -22,7 +22,12 @@ type Drawing = NonNullable<ReturnType<typeof drawing>>;
 
 // The React canvas and the drawing API can arrive in either order. The layer
 // lives outside the toolbar subtree, which Zen mode and Palm Guard can hide.
-export function attachOverlay(view: Drawing, s: Settings, persist: () => void) {
+export function attachOverlay(
+  view: Drawing,
+  s: Settings,
+  persist: () => void,
+  onReplace: () => void,
+) {
   const root = view.containerEl,
     doc = root.ownerDocument,
     win = doc.defaultView!;
@@ -96,6 +101,7 @@ export function attachOverlay(view: Drawing, s: Settings, persist: () => void) {
       "canvas.excalidraw__canvas.interactive",
     );
     if (canvas === surface && engine === next) return;
+    if (canvas || engine) onReplace();
     detach?.();
     detach = undefined;
     engine = next;
@@ -121,17 +127,26 @@ export function attachOverlay(view: Drawing, s: Settings, persist: () => void) {
       schedule();
   });
   mutations.observe(root, { childList: true, subtree: true });
-  const ready = () => {
-    if (!detach || engine !== view.excalidrawAPI) connect();
+  // Check at window capture before the recogniser consumes the first touch
+  // on a remounted canvas, even if the animation frame has not run yet.
+  const checkSurface = () => {
+    if (
+      !canvas ||
+      !root.contains(canvas) ||
+      engine !== view.excalidrawAPI ||
+      engine?.isDestroyed
+    )
+      connect();
   };
-  root.addEventListener("pointerdown", ready, true);
   connect();
   if (!detach) schedule();
-  return () => {
-    stopped = true;
-    mutations.disconnect();
-    root.removeEventListener("pointerdown", ready, true);
-    if (frame !== undefined) win.cancelAnimationFrame(frame);
-    detach?.();
+  return {
+    checkSurface,
+    destroy() {
+      stopped = true;
+      mutations.disconnect();
+      if (frame !== undefined) win.cancelAnimationFrame(frame);
+      detach?.();
+    },
   };
 }

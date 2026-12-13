@@ -84,7 +84,7 @@ export class Controls extends PluginSettingTab {
     const timing = advanced.createDiv();
     this.renderTiming(timing, presetRow);
     toggle("debug", "Debug mode", advanced).setDesc(
-      "Show diagnostic messages and log them in the console.",
+      "Show rejected taps, recovery and action results. Log contact counts in the local console.",
     );
     new Setting(advanced)
       .setName("Restore defaults")

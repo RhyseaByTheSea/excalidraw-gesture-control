@@ -64,5 +64,12 @@ export function trackNavigation(getEngine: () => Engine | undefined) {
       "/",
     );
   };
-  return { read, stop: () => detach?.() };
+  return {
+    read,
+    stop: () => {
+      detach?.();
+      detach = undefined;
+      engine = undefined;
+    },
+  };
 }

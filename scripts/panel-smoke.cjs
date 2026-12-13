@@ -10,6 +10,7 @@ const viewport = { width: 1060, height: 850 };
 // Run in a disposable browser document. No real vault or installed plugins.
 function host() {
   const events = new Map();
+  window.commands = new Map();
   const palette = ["#1e1e1e", "#012f7b", "#e03131", "#2f9e44", "#9c36b5"];
   window.saved = {
     schemaVersion: 3,
@@ -27,7 +28,6 @@ function host() {
   window.notices = [];
   window.watchers = new Set();
   window.navigation = new Set();
-  const canvas = document.querySelector("canvas");
   window.makeView = () => {
     const state = {
       activeTool: { type: "freedraw", locked: true },
@@ -78,7 +78,7 @@ function host() {
     return {
       getViewType: () => "excalidraw",
       containerEl: document.querySelector("#view"),
-      contentEl: canvas.parentElement,
+      contentEl: document.querySelector("canvas").parentElement,
       excalidrawAPI: api,
       emit,
     };
@@ -109,6 +109,13 @@ function host() {
     }
     registerEvent(k) {
       this.register(() => events.delete(k));
+    }
+    addCommand(command) {
+      if (commands.has(command.id))
+        throw Error("Duplicate command " + command.id);
+      commands.set(command.id, command);
+      this.register(() => commands.delete(command.id));
+      return command;
     }
     addSettingTab(t) {
       this.tab = t;
@@ -171,7 +178,34 @@ async function test(browser) {
   await page.addStyleTag({ content: css });
   await page.evaluate(host);
   await page.addScriptTag({ content: bundle });
+  const inputListeners = async () => {
+    const names = [];
+    for (const expression of ["window", "document"]) {
+      const {
+        result: { objectId },
+      } = await cdp.send("Runtime.evaluate", { expression });
+      const { listeners } = await cdp.send("DOMDebugger.getEventListeners", {
+        objectId,
+      });
+      await cdp.send("Runtime.releaseObject", { objectId });
+      for (const { type } of listeners) {
+        if (
+          /^(pointer|touch|lostpointercapture|blur|pagehide|pageshow|visibilitychange|resume)/.test(
+            type,
+          )
+        )
+          names.push(expression + "." + type);
+      }
+    }
+    return names.sort();
+  };
+  const withoutPlugin = await inputListeners();
   await page.evaluate(() => openPlugin());
+  const withPlugin = await inputListeners();
+  const resetAvailable = () =>
+    page.evaluate(() =>
+      commands.get("reset-gesture-detection").checkCallback(true),
+    );
   const trigger = page.locator(".ecg-trigger");
   const panel = page.locator(".ecg-panel");
   const editor = page.locator(".ecg-editor");
@@ -548,14 +582,113 @@ async function test(browser) {
     assert.ok(await trigger.isHidden());
     await page.evaluate(() => native({ viewModeEnabled: false }));
     await trigger.waitFor();
+    assert.equal(await resetAvailable(), true);
+
+    // Simulate a lost pointerup without leaving a physical Chromium pointer
+    // down. Every subsequent tap is real browser touch input through CDP.
+    const pointer = (pointerType, type = "pointerdown") =>
+      page.evaluate(
+        ({ pointerType, type }) => {
+          const down = type === "pointerdown";
+          document.querySelector("canvas").dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              pointerType,
+              isPrimary: true,
+              pointerId: pointerType === "pen" ? 901 : 902,
+              buttons: down ? 1 : 0,
+              pressure: down ? 0.5 : 0,
+              clientX: 50,
+              clientY: 750,
+              width: 8,
+              height: 8,
+            }),
+          );
+        },
+        { pointerType, type },
+      );
+    const replaceCanvas = async () => {
+      await page.evaluate(() => {
+        const original = document.querySelector("canvas");
+        original.replaceWith(original.cloneNode());
+      });
+      await frames();
+    };
+    const snapshot = await settings();
+    const writes = await page.evaluate(() => updates.length);
+    const expected = ["undo"];
+    const checkActions = async () => {
+      await frames();
+      assert.deepEqual(await page.evaluate(() => actions), expected);
+      assert.equal(await page.evaluate(() => updates.length), writes);
+    };
+    const cleanPair = async () => {
+      await group(3);
+      await checkActions();
+      await group(3);
+      expected.push("undo");
+      await checkActions();
+    };
+    await group(3);
+    await replaceCanvas();
+    await cleanPair();
+    await pointer("pen");
+    await group(3);
+    await group(3);
+    await checkActions();
+    await replaceCanvas();
+    await cleanPair();
+    await group(3);
+    await pointer("touch");
+    await page.evaluate(() =>
+      document
+        .querySelector("canvas")
+        .dispatchEvent(
+          new TouchEvent("touchcancel", { bubbles: true, touches: [] }),
+        ),
+    );
+    await checkActions();
+    await cleanPair();
+    await pointer("pen");
+    await pointer("pen", "lostpointercapture");
+    await cleanPair();
+    await pointer("pen");
     await page.evaluate(() => {
-      const original = document.querySelector("canvas");
-      original.replaceWith(original.cloneNode());
+      for (const type of ["pagehide", "pageshow"])
+        window.dispatchEvent(
+          new PageTransitionEvent(type, { persisted: true }),
+        );
     });
+    await cleanPair();
+    await group(3);
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+    await cleanPair();
+    for (const tool of ["eraser", "freedraw"]) {
+      await group(1);
+      await checkActions();
+      await group(1);
+      expected.push(tool);
+      await checkActions();
+    }
+    await group(2);
+    await checkActions();
+    await group(2);
     await frames();
+    assert.equal(await page.evaluate(() => updates.length), writes + 1);
+    assert.equal((await engine()).currentItemStrokeColor, edited.colour);
+    assert.deepEqual(await page.evaluate(() => actions), expected);
+    assert.deepEqual(await settings(), snapshot);
+    assert.deepEqual(await inputListeners(), withPlugin);
     assert.equal(await trigger.count(), 1);
     assert.equal(await page.evaluate(() => watchers.size), 1);
+    assert.equal(await page.evaluate(() => navigation.size), 1);
+    console.log(
+      "Lost contacts, canvas replacement and app resume restore clean tap pairs OK",
+    );
     await page.evaluate(() => swap(false));
+    assert.equal(await resetAvailable(), false);
     assert.equal(await trigger.count(), 0);
     assert.equal(await page.evaluate(() => watchers.size + navigation.size), 0);
     await page.evaluate(() => swap(true));
@@ -568,6 +701,8 @@ async function test(browser) {
     assert.equal(await tile.nth(1).textContent(), "Equations");
     await page.evaluate(() => plugin.unload());
     assert.equal(await page.locator(".ecg-overlay").count(), 0);
+    assert.equal(await page.evaluate(() => commands.size), 0);
+    assert.deepEqual(await inputListeners(), withoutPlugin);
     assert.equal(
       await page.evaluate(() => watchers.size + navigation.size + eventCount()),
       0,

@@ -38,7 +38,7 @@ function summary(status: string, tap: Tap, prev?: Tap) {
 }
 
 class ContactGroup {
-  readonly fingers = new Map<number, Point>();
+  readonly fingers = new Map<number, Point & { down: number }>();
   private sum = { x: 0, y: 0 };
   private spread = 0;
   peak = 0;
@@ -47,7 +47,7 @@ class ContactGroup {
     private viewport?: string,
   ) {}
   add(id: number, point: Point, time: number) {
-    this.fingers.set(id, point);
+    this.fingers.set(id, { ...point, down: time });
     this.peak = Math.max(this.peak, this.fingers.size);
     this.sum.x += point.x;
     this.sum.y += point.y;
@@ -81,6 +81,30 @@ export class Detector {
 
   get active() {
     return !!this.current;
+  }
+
+  get contacts() {
+    return (
+      (this.current?.fingers.size ?? 0) + (this.trailing?.fingers.size ?? 0)
+    );
+  }
+
+  get blocked() {
+    return this.active ? this.rejection : undefined;
+  }
+
+  tracks(id: number, time: number) {
+    const contact =
+      this.current?.fingers.get(id) ?? this.trailing?.fingers.get(id);
+    return !!contact && time >= contact.down;
+  }
+
+  reset() {
+    this.current = undefined;
+    this.trailing = undefined;
+    this.first = undefined;
+    this.rejection = undefined;
+    this.ready = -Infinity;
   }
 
   reject(reason: string) {

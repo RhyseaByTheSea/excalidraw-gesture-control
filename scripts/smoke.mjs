@@ -3,6 +3,7 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
+const diagnostics = [];
 const listeners = new Map(),
   events = new Map(),
   notices = new Set(),
@@ -100,6 +101,12 @@ class Plugin {
   registerEvent(key) {
     this.register(() => events.delete(key));
   }
+  addCommand(command) {
+    assert.equal(this.command, undefined);
+    assert.equal(command.id, "reset-gesture-detection");
+    assert.equal(command.name, "Reset gesture detection");
+    this.command = command;
+  }
   addSettingTab(tab) {
     this.tab = tab;
   }
@@ -130,6 +137,7 @@ class Notice {
 const module = { exports: {} };
 vm.runInNewContext(readFileSync("main.js", "utf8"), {
   module,
+  console: { debug: (...parts) => diagnostics.push(parts.join(" ")) },
   require(name) {
     assert.equal(name, "obsidian");
     return { Plugin, PluginSettingTab: class {}, Notice };
@@ -141,6 +149,8 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 let plugin = new module.exports.default();
 await plugin.onload();
 await tick();
+const activeListeners = listeners.size;
+assert.equal(plugin.command.checkCallback(true), true);
 assert.equal(saves, 1);
 assert.equal(saved.interval, 650);
 assert.deepEqual(saved.palette, ["#1e1e1e", "#012f7b"]);
@@ -261,11 +271,12 @@ plugin.changed();
 await tick();
 assert.equal(calls.length, 4, "pending action should be cancelled");
 assert.equal(saved.enabled, false);
+assert.equal(plugin.command.checkCallback(true), false);
 assert.equal(listeners.size, 0);
 plugin.options.enabled = true;
 plugin.changed();
 await tick();
-assert.equal(listeners.size, 6);
+assert.equal(listeners.size, activeListeners);
 plugin.unload();
 const beforeReload = saves;
 plugin = new module.exports.default();
@@ -284,6 +295,7 @@ workspace.activeLeaf.view = { getViewType: () => "markdown" };
 events.get("active-leaf-change")();
 await tick();
 assert.equal(calls.length, 5);
+assert.equal(plugin.command.checkCallback(true), false);
 assert.equal(listeners.size, 0);
 plugin.unload();
 console.log(
@@ -315,4 +327,116 @@ assert.deepEqual(calls.slice(initialCount), ["undo", "undo"]);
 plugin.unload();
 console.log(
   "Fast bundle passed: zero cooldown and two consecutive double taps",
+);
+
+// Upgrade an existing schema-4 configuration. Reset must never rewrite settings,
+// close the drawing or allow an already-queued action to escape.
+workspace.activeLeaf.view = view();
+saved = {
+  ...saved,
+  one: "nextPen",
+  two: "eraser",
+  three: "undo",
+  interval: 900,
+  duration: 480,
+  spread: 300,
+  movement: 26,
+  distance: 120,
+  overlap: 80,
+  cooldown: 60,
+  feedback: true,
+  position: { x: 0.3, y: 0.7 },
+};
+const original = structuredClone(saved),
+  beforeReset = saves,
+  offset = calls.length;
+plugin = new module.exports.default();
+await plugin.onload();
+await tick();
+const reset = plugin.command.checkCallback;
+const viewport = workspace.activeLeaf.view.excalidrawAPI.getAppState();
+for (let j = 0; j < 100; j++) {
+  const start = j * 400;
+  tap(start, 1);
+  viewport.zoom.value = j % 2 ? 1 : 1.5;
+  tap(start + 100, 1);
+  tap(start + 200, 1);
+  viewport.scrollY += 1;
+  tap(start + 300, 1);
+}
+await tick();
+assert.equal(
+  calls.length,
+  offset,
+  "repeated pan and zoom interrupted the pairs",
+);
+assert.equal(scrollHandlers.size, 1);
+assert.equal(reset(false), true);
+pair(10, 3);
+assert.equal(reset(false), true);
+await tick();
+assert.equal(calls.length, offset);
+assert.match([...notices][0].message, /detection reset/);
+const penEvent = (type, timeStamp, buttons) =>
+  listeners.get(type)({
+    type,
+    timeStamp,
+    buttons,
+    pointerId: 72,
+    pointerType: "pen",
+    target,
+    pressure: buttons ? 0.55 : 0,
+  });
+penEvent("pointerdown", 300, 1);
+pair(400, 1);
+pair(800, 2);
+pair(1200, 3);
+await tick();
+assert.equal(calls.length, offset, "held Pencil blocks all three");
+for (let i = 0; i < 100; i++) assert.equal(reset(false), true);
+assert.equal(listeners.size, activeListeners);
+assert.equal(notices.size, 1);
+assert.equal(scrollHandlers.size, 0);
+tap(1600, 1);
+assert.equal(
+  reset(true),
+  true,
+  "checking availability must be side-effect free",
+);
+tap(1740, 1);
+await tick();
+pair(2100, 2);
+await tick();
+pair(2500, 3);
+await tick();
+assert.deepEqual(calls.slice(offset), ["#012f7b", "eraser", "undo"]);
+assert.deepEqual(saved, original);
+assert.equal(saves, beforeReset);
+assert.deepEqual(diagnostics, []);
+assert.equal(plugin.options.interval, 900);
+assert.deepEqual(structuredClone(plugin.options.pens), original.pens);
+assert.deepEqual(structuredClone(plugin.options.position), original.position);
+plugin.options.debug = true;
+plugin.changed();
+penEvent("pointerdown", 2900, 1);
+tap(3000, 1);
+penEvent("pointermove", 3200, 0);
+pair(3400, 3);
+await tick();
+assert.ok(
+  diagnostics.some((m) => /Blocked.*Pen active.*Fingers 1.*Pencil 1/.test(m)),
+);
+assert.ok(diagnostics.some((m) => /Recovered.*Pencil.*Pencil 0/.test(m)));
+assert.ok(diagnostics.some((m) => /Matched.*3 \+ 3/.test(m)));
+assert.ok(diagnostics.some((m) => /dispatched Undo/.test(m)));
+assert.equal(notices.size, 1);
+workspace.activeLeaf.view.excalidrawAPI.getAppState().viewModeEnabled = true;
+pair(3800, 2);
+await tick();
+assert.ok(diagnostics.some((m) => /Matched.*unavailable/.test(m)));
+assert.equal(calls.length, offset + 4);
+plugin.unload();
+assert.equal(reset(true), false);
+console.log(
+  "Recovery bundle passed: reset command, pending action cancellation, diagnostics, saved configuration",
 );
