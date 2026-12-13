@@ -9,6 +9,8 @@ An experimental companion for handwriting in an active Obsidian Excalidraw drawi
 
 Lift all fingers between taps. If the current colour is neither configured colour, the first switch chooses primary. The plugin does not change existing elements. Embedded previews, PDFs, toolbars and inactive panes are outside its scope.
 
+[Download the 0.1.0 plugin ZIP](https://github.com/RhyseaByTheSea/excalidraw-gesture-control/raw/refs/heads/main/downloads/excalidraw-gesture-control-0.1.0.zip) · [Device checklist](MOBILE-TESTS.md)
+
 ## Install on Windows
 
 1. Install and enable Excalidraw through Settings → Community plugins.
