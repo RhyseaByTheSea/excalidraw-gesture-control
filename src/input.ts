@@ -1,19 +1,29 @@
-import { Detector, type Limits } from "./gesture";
+import { Detector, type FingerCount, type Limits } from "./gesture";
+
 export function listen(
   root: HTMLElement,
   config: Limits & { ignorePen: boolean },
-  fire: (n: 2 | 3) => void,
+  fire: (n: FingerCount) => void,
   report?: (message: string) => void,
 ) {
   const doc = root.ownerDocument,
     win = doc.defaultView!;
-  let detector = new Detector(config, report);
   const pens = new Set<number>();
-  let canvas: EventTarget | null = null;
+  let canvas: Element | null = null;
+  const createDetector = () =>
+    new Detector(
+      config,
+      report
+        ? (message) => {
+            if (canvas && root.contains(canvas)) report(message);
+          }
+        : undefined,
+    );
+  let detector = createDetector();
   const reset = () => {
     pens.clear();
     canvas = null;
-    detector = new Detector(config, report);
+    detector = createDetector();
   };
   const handle = (e: PointerEvent) => {
     const id = e.pointerId,
@@ -23,7 +33,7 @@ export function listen(
     if (e.pointerType === "pen") {
       if (down) {
         pens.add(id);
-        if (config.ignorePen) detector.reject();
+        if (config.ignorePen) detector.reject("Pen active");
       } else if (!move) pens.delete(id);
       return;
     }
@@ -33,27 +43,35 @@ export function listen(
     if (down) {
       const target = e.target as Element | null;
       const inside =
-        !!target?.matches?.("canvas.excalidraw__canvas.interactive") &&
+        target?.matches?.("canvas.excalidraw__canvas.interactive") &&
         root.contains(target);
-      if (canvas !== target) detector.reject();
-      canvas = target;
-      detector.down(
-        id,
-        point,
-        e.timeStamp,
-        inside && !palm && !(config.ignorePen && pens.size),
-      );
+      if (!detector.active) {
+        if (canvas !== target) detector.reject("Canvas changed");
+        canvas = inside ? target : null;
+      }
+      // Track rejected fingers through release so a mixed-origin group can never
+      // look like a valid one-finger double tap on the remaining canvas.
+      detector.down(id, point, e.timeStamp);
+      if (!inside || target !== canvas) {
+        canvas = null;
+        detector.reject("Outside canvas");
+      }
+      if (config.ignorePen && pens.size) detector.reject("Pen active");
+      if (palm) detector.reject("Wide contact");
       return;
     }
     if (cancel || palm)
       detector.reject(cancel ? "Pointer cancelled" : "Wide contact");
     if (move) {
-      for (const sample of e.getCoalescedEvents?.() ?? [])
+      for (const sample of e.getCoalescedEvents?.() ?? []) {
+        if (Math.max(sample.width, sample.height) > 48)
+          detector.reject("Wide contact");
         detector.move(id, { x: sample.clientX, y: sample.clientY });
+      }
       detector.move(id, point);
     } else {
       const count = detector.up(id, point, e.timeStamp);
-      if (count && canvas && root.contains(canvas as Node)) fire(count);
+      if (count && canvas && root.contains(canvas)) fire(count);
     }
   };
   const types = [
